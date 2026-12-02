@@ -13,7 +13,7 @@ from printbridge.jobs import handoff, prepare, record, status
 from printbridge.optimize import native_project, optimize
 from printbridge.presets import PLATES, PURPOSES, Presets
 from printbridge.project import compare_projects
-from printbridge.recommend import NEEDS, parse_needs, recommend
+from printbridge.recommend import NEEDS, compare, parse_needs, recommend
 from printbridge.studio import doctor, inspect_project, locate
 from printbridge.toolpaths import inspect_toolpaths
 
@@ -87,8 +87,40 @@ def recommend_command(args):
         return cad_check.check(paths, overhang=overhang, mode='part', solidcraft=solidcraft)
 
     paths = [str(Path(item).expanduser().resolve()) for item in args.inputs]
-    return recommend(paths, parse_needs(args.needs), eq.load(args.equipment), eq.catalog_for(args.app), check,
-                     service_temp=args.service_temp, top=args.top)
+    if args.slice < 0 or (args.slice and not args.out) or (args.out and not args.slice):
+        raise ValueError('--slice N and --out DIR are used together, with N >= 1')
+    out = Path(args.out).expanduser().resolve() if args.out else None
+    if out is not None and out.exists():
+        raise ValueError('Output directory already exists; use a new comparison directory')
+    result = recommend(paths, parse_needs(args.needs), eq.load(args.equipment), eq.catalog_for(args.app), check,
+                       service_temp=args.service_temp, top=10 ** 6 if args.slice else args.top)
+    if not args.slice:
+        return result
+    ranked = result['recommendations']
+    result['recommendations'] = ranked[:args.top]
+    if not result['ok']:
+        return result
+    out.mkdir(parents=True)
+    exports = out / 'inputs'
+    slice_inputs = []
+    for path in paths:  # Studio slices meshes: export SolidCraft designs once for every run
+        if path.lower().endswith('.sc'):
+            exports.mkdir(exist_ok=True)
+            path = str(cad_check.export_solidcraft(solidcraft(), Path(path), exports))
+        slice_inputs.append(path)
+
+    def slice_one(entry, destination):
+        return optimize(slice_inputs, destination, app=args.app, nozzle=entry['nozzle'], plate=entry['plate'],
+                        filament=entry['filament'], purpose=entry['purpose'],
+                        supports='none' if entry['supports'] == 'none' else None, timeout=args.timeout)
+
+    comparison = compare(ranked, out, slice_one, args.slice)
+    (out / 'comparison.json').write_text(json.dumps(dict(result, comparison=comparison), ensure_ascii=False, indent=2))
+    result.update(comparison=comparison, report=str(out / 'comparison.json'),
+                  ok=comparison['selected_rank'] is not None)
+    if comparison.get('error'):
+        result['error'] = comparison['error']
+    return result
 
 
 def main(argv=None):
@@ -146,6 +178,10 @@ def main(argv=None):
     s.add_argument('--needs', default='', help='comma-separated: ' + ', '.join(NEEDS))
     s.add_argument('--service-temp', type=float, metavar='C', help='hottest use temperature; "heat" implies 60')
     s.add_argument('--top', type=int, default=3, help='recommendations to return (default 3)')
+    s.add_argument('--slice', type=int, default=0, metavar='N',
+                   help='slice the first N sliceable recommendations with optimize and compare them')
+    s.add_argument('--out', help='new directory for --slice jobs and comparison.json')
+    s.add_argument('--timeout', type=float, default=600, help='seconds per slicer run')
     s = sub.add_parser('inspect', help='read settings, sliced plates and estimates from a 3MF')
     s.add_argument('project')
     s.add_argument('--compare', metavar='REFERENCE', help='compare effective settings against a reference 3MF')

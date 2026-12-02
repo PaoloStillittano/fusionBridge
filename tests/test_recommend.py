@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'cli'))
 sys.path.insert(0, str(ROOT / 'tests'))
 from printbridge import equipment as eq  # noqa: E402
 from printbridge.presets import Presets  # noqa: E402
-from printbridge.recommend import parse_needs, recommend  # noqa: E402
+from printbridge.recommend import compare, parse_needs, recommend  # noqa: E402
 
 A04, A02 = 'Bambu Lab A1 0.4 nozzle', 'Bambu Lab A1 0.2 nozzle'
 PLA, PLA02, PETG, TPU, PLACF = ('Bambu PLA Basic @BBL A1', 'Bambu PLA Basic @BBL A1 0.2 nozzle',
@@ -180,6 +180,85 @@ class RecommendTests(unittest.TestCase):
         self.assertEqual(len(result['recommendations']), 2)
         self.assertEqual(result['recommendations'][0]['material'], 'PETG')
         self.assertEqual(result['geometry']['largest_xy_mm'], 40)
+
+
+    def fake_slicer(self, outcomes):
+        calls = []
+
+        def slice_one(entry, destination):
+            calls.append((entry['rank'], destination.name))
+            outcome = outcomes[len(calls) - 1] if isinstance(outcomes, list) else outcomes[entry['rank']]
+            if isinstance(outcome, Exception):
+                raise outcome
+            seconds, grams, warnings, support = outcome
+            destination.mkdir(parents=True)
+            return {'job': str(destination / 'trial'), 'project': str(destination / 'trial/project.3mf'),
+                    'selected_stage': 'trial', 'runs': {'trial': {
+                        'seconds': seconds, 'grams': grams, 'warnings': [{'msg': w} for w in warnings],
+                        'toolpaths': {'objects': {'part': {'support_moves': support}}, 'unassigned_support_moves': 0}}}}
+        return slice_one, calls
+
+    def test_compare_keeps_rule_rank_and_reports_tradeoffs(self):
+        ranked = self.run_rules(top=20)['recommendations']
+        slice_one, calls = self.fake_slicer([(600, 10.0, ['timelapse'], 0), (420, 12.0, ['timelapse', 'thin wall'], 5),
+                                             ValueError('slicer failed')])
+        result = compare(ranked, self.root / 'compare', slice_one, 3)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0][0], 1)
+        sliced = {(ranked[rank - 1]['nozzle'], ranked[rank - 1]['owned_as']) for rank, _ in calls}
+        self.assertEqual(len(sliced), 3)  # nozzle/filament diversity before plate variants
+        self.assertTrue(calls[0][1].startswith('01-04-textured-bambu-pla-basic'))
+        self.assertEqual(result['selected_rank'], 1)
+        notes = result['tradeoffs'][0]['notes']
+        self.assertIn('30% faster', notes)
+        self.assertIn('2.0 g heavier', notes)
+        self.assertIn('adds slicer warnings: thin wall', notes)
+        self.assertIn('deposits support material', notes)
+        self.assertTrue(any('slicing failed' in n for n in result['tradeoffs'][-1]['notes']))
+        self.assertEqual(result['runs'][0]['time'], '10m 00s')
+
+    def test_compare_skips_unsliceable_and_reports_total_failure(self):
+        profile = eq.update(self.profile, add_filaments=[(TPU, None)])
+        ranked = self.run_rules('impact', profile=profile, top=20)['recommendations']
+        ranked.sort(key=lambda e: e['sliceable_by_b360'])  # put the TPU setups first
+        for index, entry in enumerate(ranked, 1):
+            entry['rank'] = index
+        slice_one, calls = self.fake_slicer({e['rank']: ValueError('no slicer') for e in ranked})
+        result = compare(ranked, self.root / 'failed', slice_one, 1)
+        self.assertTrue(result['skipped_not_sliceable'])
+        self.assertTrue(all(ranked[rank - 1]['sliceable_by_b360'] for rank, _ in calls))
+        self.assertIsNone(result['selected_rank'])
+        self.assertIn('No recommended setup', result['error'])
+
+    def test_cli_slice_options_are_validated_before_work(self):
+        fake = self.root / 'studio'
+        fake.write_text('#!/bin/sh\nexit 0\n')
+        fake.chmod(0o755)
+        env = dict(os.environ, B360_EQUIPMENT=str(self.root / 'absent.json'), BAMBU_STUDIO_PROFILES=str(self.presets))
+        existing = self.root / 'existing'
+        existing.mkdir()
+        for extra in (['--slice', '2'], ['--out', str(self.root / 'new')], ['--slice', '1', '--out', str(existing)]):
+            done = subprocess.run([sys.executable, str(ROOT / 'cli/b360'), '--app', str(fake), 'recommend',
+                                   'part.stl', *extra], capture_output=True, text=True, env=env)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn('error', json.loads(done.stdout))
+        self.assertFalse((self.root / 'new').exists())
+
+
+    def test_pick_diversifies_and_adds_the_mounted_reference(self):
+        from printbridge.recommend import pick
+        ranked = self.run_rules('fine-detail', top=20)['recommendations']
+        chosen = pick(ranked, 2)
+        self.assertEqual(len({(c['nozzle'], c['owned_as']) for c in chosen}), len(chosen))
+        self.assertIn(('0.4', 'textured', PLA), {(c['nozzle'], c['plate'], c['filament']) for c in chosen})
+        chosen = pick(ranked, 1)
+        self.assertEqual(len(chosen), 2)
+        reference = [c for c in chosen if c.get('reference_mounted')]
+        self.assertEqual(len(reference), 1)
+        self.assertEqual((reference[0]['nozzle'], reference[0]['plate'], reference[0]['filament']), ('0.4', 'textured', PLA))
+        plain = pick(self.run_rules(top=20)['recommendations'], 2)
+        self.assertEqual(len(plain), 2)  # the best setup is already the mounted one
+        self.assertFalse(any(c.get('reference_mounted') for c in plain))
 
 
 if __name__ == '__main__':

@@ -5,8 +5,9 @@ profile. Facts come from installed Studio presets: material type, nozzle variant
 plates, required nozzle hardness and softening temperature. The ranking is explainable, not an
 optimum: slice the chosen combinations and review Preview before printing.
 """
-import math
 import re
+import subprocess
+import zipfile
 
 from . import equipment as eq
 from .presets import PLATES, PURPOSES
@@ -307,10 +308,11 @@ def recommend(paths, needs, profile, catalog, check, service_temp=None, top=3):
                     entry.update(score=score, purpose=purpose, supports=supports, physical_changes=changes,
                                  reasons=reasons, cautions=cautions, sliceable_by_b360=sliceable)
                     if sliceable:
+                        # Omitting --supports keeps optimize's tree supports with automatic removal.
                         entry['command'] = ['b360', 'optimize', *paths, '--out', 'NEW_JOB_DIRECTORY',
                                             '--nozzle', eq.nozzle_key(diameter), '--plate', plate,
-                                            '--filament', name, '--purpose', purpose, '--supports',
-                                            'none' if supports == 'none' else 'auto']
+                                            '--filament', name, '--purpose', purpose] + (
+                                                ['--supports', 'none'] if supports == 'none' else [])
                     ranked.append(entry)
     ranked.sort(key=lambda e: (-e['score'], len(e['physical_changes']), e['filament'], e['nozzle'], e['plate']))
     for index, entry in enumerate(ranked, 1):
@@ -349,3 +351,104 @@ def recommend(paths, needs, profile, catalog, check, service_temp=None, top=3):
         'limits': ('Rule-based ranking from geometry, presets and stated needs. It does not measure wall '
                    'thickness or strength; slice the top choices, compare estimates and review Preview.'),
     }
+
+
+def slug(text):
+    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')[:40]
+
+
+def duration(seconds):
+    if seconds is None:
+        return None
+    minutes, sec = divmod(int(round(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return '%dh %02dm %02ds' % (hours, minutes, sec) if hours else '%dm %02ds' % (minutes, sec)
+
+
+def pick(ranked, count):
+    """Best-ranked sliceable setups, diversified so the slices answer different questions.
+
+    After the best one, prefer a different nozzle or filament (a plate alone barely changes the
+    estimates); fill with the next ranks if needed. The mounted setup is added as a reference
+    when it is sliceable and not already chosen.
+    """
+    pool = [entry for entry in ranked if entry.get('sliceable_by_b360')]
+    chosen = []
+    for entry in pool:
+        if len(chosen) >= count:
+            break
+        if all((entry['nozzle'], entry['owned_as']) != (c['nozzle'], c['owned_as']) for c in chosen):
+            chosen.append(entry)
+    for entry in pool:
+        if len(chosen) >= count:
+            break
+        if entry not in chosen:
+            chosen.append(entry)
+    mounted = next((entry for entry in pool if not entry['physical_changes']), None)
+    if mounted is not None and mounted not in chosen and any('matches the mounted setup' in r for r in mounted['reasons']):
+        chosen.append(dict(mounted, reference_mounted=True))
+    return sorted(chosen, key=lambda entry: entry['rank'])
+
+
+def compare(ranked, out, slice_one, count):
+    """Slice the first `count` sliceable recommendations into `out` and compare the results.
+
+    slice_one(recommendation, destination) returns an optimize report. The selection keeps the
+    rule ranking among successful runs; slicer facts are reported as trade-offs, never as proof
+    that a faster or lighter setup is better.
+    """
+    chosen = pick(ranked, count)
+    last = max((entry['rank'] for entry in chosen if not entry.get('reference_mounted')), default=0)
+    skipped = [entry['rank'] for entry in ranked if entry['rank'] <= last and not entry.get('sliceable_by_b360')]
+    out.mkdir(parents=True, exist_ok=True)  # the caller refuses an existing directory
+    runs = []
+    for entry in chosen:
+        label = '%02d-%s-%s-%s' % (entry['rank'], entry['nozzle'].replace('.', ''), entry['plate'], slug(entry['filament']))
+        run = {'rank': entry['rank'], 'label': label, 'reference_mounted': entry.get('reference_mounted', False), 'nozzle': entry['nozzle'], 'plate': entry['plate'],
+               'filament': entry['filament'], 'purpose': entry['purpose'], 'score': entry['score'],
+               'physical_changes': entry['physical_changes']}
+        try:
+            report = slice_one(entry, out / label)
+            stage = report['runs'][report['selected_stage']]
+            evidence = stage.get('toolpaths') or {}
+            support = sum(counts.get('support_moves', 0) for counts in evidence.get('objects', {}).values())
+            run.update(ok=True, job=report['job'], project=report['project'], seconds=stage.get('seconds'),
+                       time=duration(stage.get('seconds')), grams=stage.get('grams'),
+                       warnings=sorted({w.get('msg', str(w)) for w in stage.get('warnings', [])}),
+                       support_moves=support + evidence.get('unassigned_support_moves', 0),
+                       optimizer_stage=report['selected_stage'])
+        except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
+            run.update(ok=False, error=str(error))
+        runs.append(run)
+    good = [run for run in runs if run['ok']]
+    result = {'out': str(out), 'runs': runs, 'skipped_not_sliceable': skipped, 'selected_rank': None,
+              'tradeoffs': [], 'scope': 'slicer estimates; visual Preview review and the physical print remain pending'}
+    if not good:
+        result['error'] = 'No recommended setup sliced successfully'
+        return result
+    base = good[0]
+    result['selected_rank'] = base['rank']
+    result['selection_reason'] = ('highest-ranked setup that sliced successfully; rank reflects the stated needs '
+                                  'and physical changes, not print time')
+    for run in good[1:]:
+        notes = []
+        if base['seconds'] and run['seconds'] is not None:
+            delta = (run['seconds'] - base['seconds']) / base['seconds'] * 100
+            if abs(delta) >= 5:
+                notes.append('%d%% %s' % (abs(round(delta)), 'faster' if delta < 0 else 'slower'))
+        if base['grams'] is not None and run['grams'] is not None and abs(run['grams'] - base['grams']) >= 0.5:
+            notes.append('%.1f g %s' % (abs(run['grams'] - base['grams']), 'lighter' if run['grams'] < base['grams'] else 'heavier'))
+        new = sorted(set(run['warnings']) - set(base['warnings']))
+        if new:
+            notes.append('adds slicer warnings: ' + '; '.join(new))
+        if run['support_moves'] and not base['support_moves']:
+            notes.append('deposits support material')
+        elif base['support_moves'] and not run['support_moves']:
+            notes.append('needs no support material')
+        if run['physical_changes'] != base['physical_changes']:
+            notes.append('physical changes: ' + (', '.join(run['physical_changes']) or 'none'))
+        result['tradeoffs'].append({'rank': run['rank'], 'versus': base['rank'], 'notes': notes or ['similar estimates']})
+    for run in runs:
+        if not run['ok']:
+            result['tradeoffs'].append({'rank': run['rank'], 'notes': ['slicing failed: ' + run['error']]})
+    return result

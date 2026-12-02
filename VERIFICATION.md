@@ -46,6 +46,13 @@ This document separates recorded integration results from behavior that has not 
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
 
+## Sliced comparison of recommended setups — 2 December 2026
+
+- `b360 recommend --slice 3` on the SolidCraft example plate (`.sc` exported once to a 3MF) ran `optimize` for three setups in about 8 s with Bambu Studio **02.08.02.61**. With `water`, PETG on SuperTack was selected; the alternatives differed only by physical changes, with estimates within 10 s and 0.05 g.
+- On the 230 mm revolved bowl with `fine-detail`, the best setup (0.2 mm nozzle, loaded PLA variant) estimated 27 h 04 min and 168.45 g. The mounted 0.4 mm setup, added as reference, estimated 9 h 08 min and 162.74 g. The report listed it as 66% faster with no physical changes while keeping the needs ranking. The two slices took 53 s.
+- A first real run showed that plate-only variants with identical estimates filled the comparison. The selection now prefers a different nozzle or filament after the best setup and adds the mounted setup as reference.
+- Synthetic tests cover diversified selection, the mounted reference, trade-off notes, skipped unsliceable setups, failed slices and option validation. Nothing was opened in the Studio GUI or printed.
+
 ## Rule-based setup recommendation — 2 December 2026
 
 - `b360 recommend` ranked the user's synced profile (A1, 0.4 mm, SuperTack, one loaded PLA preset) for the SolidCraft example plate. With `flexible` it found no owned combination and named installed TPU presets to consider; with `fine-detail` and `visible-bottom` it named the missing 0.2 mm nozzle and smooth plate.

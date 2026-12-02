@@ -30,7 +30,11 @@ owned option; then say why and let the user confirm the physical change.
   from installed preset facts and geometry, lists physical changes, cautions and exclusions, and
   `consider_acquiring` when nothing owned fits. Present the top choice with its reasons and
   changes; use its `command` (replace `NEW_JOB_DIRECTORY`) once the user accepts any change.
-  The ranking is a starting point, not proof: slice and review Preview.
+  When the choice matters (a physical change, a long print, close scores), add
+  `--slice 2 --out <new-dir>`: it runs `optimize` for the best setups, diversified by nozzle and
+  filament, plus the mounted setup as reference, and writes `comparison.json` with time, grams,
+  warnings, support and trade-offs. The selection keeps the needs ranking; report the trade-offs
+  (e.g. "the mounted setup is 66% faster") and let the user decide. Review Preview before printing.
 - When the user says what they mounted or loaded, record it: `b360 equipment set --nozzle 0.2`,
   `--plate smooth`, `--slot 1 "EXACT PRESET" "#RRGGBB"`, `--own-filament "EXACT PRESET"`.
   Names must match installed Studio presets; a refused change is not saved.
