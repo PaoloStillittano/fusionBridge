@@ -13,7 +13,7 @@ is maintained for compatibility and is never an automatic fallback from SolidCra
 `f360` talks to the FusionBridge add-in running inside Fusion on this machine. You write
 Python against the Fusion API, run it inside Fusion, then **look at the result** before going on.
 `b360` prepares reproducible sliced Bambu Studio projects. For preparing, slicing, sending or
-monitoring a print, read [reference/bambu.md](reference/bambu.md). Cloud transport uses the
+monitoring a print, read [shared Bambu workflow](../cad360/reference/bambu.md). Cloud transport uses the
 authenticated Studio GUI, not copied account credentials. The agent is Codex/Claude; this
 project exposes a CLI and a skill, not an MCP server or a separate autonomous agent.
 
@@ -27,12 +27,12 @@ Design defaults: **0.4 nozzle, PLA, textured PEI plate**. Supported alternatives
 **0.2 nozzle, PETG, smooth PEI plate** when actually available to the user. These defaults
 do not identify the hardware currently mounted. If you deviate, say why
 and let the user confirm (it means changing hardware/filament on the printer).
-When and what changes in the design: [reference/fdm.md](reference/fdm.md#printer-options).
+When and what changes in the design: [shared FDM guidance](../cad360/reference/fdm.md#printer-options).
 Design a part for one setup, and state it in the final summary: nozzle, material, plate, orientation.
 
 ## Loop
 
-0. **Intake**: read [reference/intake.md](reference/intake.md) - what a request must contain,
+0. **Intake**: read [shared intake](../cad360/reference/intake.md) - what a request must contain,
    when to write a brief first (complex parts only), how to use the user's images,
    how many screenshots to take.
 1. `f360 ping` - must return `ok`. Exit code 2 can mean either a sandbox/network restriction
@@ -127,7 +127,7 @@ Raw-API patterns and gotchas: [reference/fusion-api.md](reference/fusion-api.md)
 
 ## FDM 3D printing
 
-Read [reference/fdm.md](reference/fdm.md) before designing anything with fits, holes, threads,
+Read [shared FDM guidance](../cad360/reference/fdm.md) before designing anything with fits, holes, threads,
 snaps, thin walls or overhangs. Short version: walls in multiples of the line width
 (0.4 nozzle: 0.8/1.2/1.6 mm), clearance 0.2-0.3 mm per side for sliding fits, holes +0.2 mm,
 overhangs <= 45 deg, chamfer (not fillet) edges facing the bed, teardrop horizontal holes.

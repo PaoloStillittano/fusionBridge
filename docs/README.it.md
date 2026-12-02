@@ -39,11 +39,12 @@ cad360 run examples/plate.json --save outputs/plate.sc \
   --out outputs/plate.stl --out outputs/plate.3mf
 cad360 eval outputs/plate.sc
 cad360 snapshot outputs/plate.sc --out outputs/plate.png --view iso
+cad360 check outputs/plate.sc --bed 256x256x256 --strict
 b360 optimize outputs/plate.stl --out outputs/jobs/plate-01 \
   --nozzle 0.4 --purpose balanced --plate textured
 ```
 
-L'esempio crea una piastra **40 × 30 × 4 mm**, con due fori passanti da **3.4 mm** a interasse **24 mm**. Lo spessore è parametrico; le dimensioni dello schizzo sono numeriche. Il processo CLI crea un disegno isolato. Conserva `.sc` per la cronologia modificabile e apri l'immagine prima dello slicing.
+L'esempio crea una piastra **40 × 30 × 4 mm**, con due fori passanti da **3.4 mm** a interasse **24 mm**. Lo spessore è parametrico; le dimensioni dello schizzo sono numeriche. Il processo CLI crea un disegno isolato. Conserva `.sc` per la cronologia modificabile e apri l'immagine prima dello slicing. `cad360 check` controlla mesh chiusa e orientata, gusci sospesi, appoggio sul piatto, sbalzi, ponti e ingombro, su `.sc` o su STL/3MF di qualsiasi CAD; usa la stessa analisi di `f360 fdm`.
 
 Il comando usa il filamento predefinito del preset macchina: per sceglierne un altro, cerca i nomi con `b360 presets filament --search PLA` e passa `--filament 'NOME ESATTO'`. Verifica che ugello, materiale e piatto corrispondano alla tua dotazione reale. Ogni lavoro richiede una cartella nuova.
 

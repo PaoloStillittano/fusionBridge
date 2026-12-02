@@ -4,6 +4,7 @@
 cad360 doctor
 cad360 run script.json --save design.sc --out part.3mf
 cad360 eval design.sc
+cad360 check design.sc --bed 256x256x256 --strict
 cad360 fit dimensions.json --baseline dimensions-reviewed.json
 cad360 snapshot design.sc --out view.png --view iso
 cad360 mcp --headless --allow-path /path/to/designs
@@ -76,6 +77,11 @@ def main(argv=None):
         if native[0] == 'fit' and args.backend == 'solidcraft':
             from cad_fit import main as fit_main
             return fit_main(native[1:], lambda: solidcraft_executable(args.solidcraft))
+        if native[0] == 'check':
+            # Mesh checks work on any backend's STL/3MF; a .sc design is exported through SolidCraft.
+            from cad_check import main as check_main
+            return check_main(native[1:], None if args.backend == 'fusion'
+                              else lambda: solidcraft_executable(args.solidcraft))
         if args.backend == 'fusion':
             if args.solidcraft:
                 raise ValueError('--solidcraft applies only to the solidcraft backend')

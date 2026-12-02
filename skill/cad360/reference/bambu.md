@@ -57,7 +57,7 @@ The slicer checks preset compatibility; it cannot verify installed hardware.
 
 Preserve an orientation intentionally modeled for strength, clearances or visible finish.
 Use auto orientation only when suitable, then inspect the result. For an assembly, export
-the intended printable bodies separately (`f360 export ... --each`) before passing them
+the intended printable bodies as separate files (legacy Fusion: `f360 export ... --each`) before passing them
 together to `prepare`: the mounted assembly is not a plate arrangement. For a single organic
 mesh, preserve the flat base; mesh closure does not prove photo likeness.
 
@@ -66,8 +66,9 @@ of justified alternatives on the same hardware when the trade-off matters, using
 slicer seconds/grams and visual review. Do not call a preset optimal solely because it has
 the shortest time. Do not select another nozzle/material without accounting for a physical change.
 
-Before preparation, inspect the model and FDM warnings. `--mode plate` uses Z=0 and combined
-bounds; `--mode part` reports each body's local base. Neither substitutes for slicer collision,
+Before preparation, inspect the model and run `cad360 check` on the exports (legacy:
+`f360 fdm`). `--mode part`, the `cad360 check` default, reports each body at its own base, as
+Studio imports separate exports; `--mode plate` uses Z=0 and combined bounds for a preserved layout. Neither substitutes for slicer collision,
 exclusion-zone or toolpath checks. Do not use Studio's `--no-check` to force a job through.
 
 Example (paths stand for the current part's export and a new job directory):

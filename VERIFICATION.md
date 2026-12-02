@@ -46,6 +46,13 @@ This document separates recorded integration results from behavior that has not 
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
 
+## Backend-independent mesh precheck — 2 December 2026
+
+- `cad360 check` was run against SolidCraft **0.30.1** on the example plate (`.sc` exported to a temporary 3MF, and its STL), a revolved bowl design (`.sc` and 3MF) and a sliced Bambu project 3MF with component references. Each reported one closed, consistently oriented shell and no warnings with a 256 mm build volume. The plate measured 4727.6 mm³ against 4727.4 mm³ analytically; the difference is hole tessellation.
+- With a 100 mm build volume the bowl failed `--strict` with exit code 1.
+- Synthetic tests cover binary/ASCII STL, 3MF units, transforms and production-extension components, open and inverted meshes, inconsistent winding, shells in mid-air versus internal cavities, wide ceilings, plate-mode bed fit and `.sc` export through the selected CLI. `python3 scripts/check.py` passed 100 tests with its static and clean-copy installer checks.
+- The analysis module is the unchanged legacy Fusion `fdm.py`; the Fusion add-in itself was not exercised in this session.
+
 ## Recorded integration checks — 18 October 2026
 
 - The original automated suite passed **34 tests**, using synthetic fixtures without cloud accounts or physical printing.

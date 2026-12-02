@@ -14,7 +14,19 @@ If the command is missing from PATH, resolve this skill's symlink and invoke
 The integration was exercised with SolidCraft 0.30.1; discover newer command contracts from
 the installed runtime rather than assuming identical behavior.
 
+## Printer profile
+
+Bambu Lab A1, build volume **256 x 256 x 256 mm** (`cad360 check ... --bed 256x256x256`).
+Design defaults: **0.4 nozzle, PLA, textured PEI plate**. Supported alternatives include
+**0.2 nozzle, PETG, smooth PEI plate** when actually available to the user. These defaults
+do not identify the hardware currently mounted. If you deviate, say why and let the user
+confirm. When and what changes in the design: [FDM guidance](reference/fdm.md#printer-options).
+Design a part for one setup, and state it in the final summary: nozzle, material, plate, orientation.
+
 ## Working on a part
+
+- Start from [intake](reference/intake.md): what a request must contain, when to write a
+  brief first (complex parts only), how to use the user's images and how many snapshots to take.
 
 - Keep private designs, scripts, images and exports under the user's chosen directory,
   or ignored `outputs/` inside this public repository.
@@ -29,6 +41,10 @@ the installed runtime rather than assuming identical behavior.
 - Obtain and open an image after each meaningful modeling stage:
   `cad360 snapshot design.sc --out view.png --view iso`. Use top/front/bottom when holes,
   cavities or bed-facing details need checking. A successful command alone is insufficient.
+- Before export, run `cad360 check design.sc --bed 256x256x256 --strict` (or on the exported
+  STL/3MF). It reports open or inconsistently oriented meshes, shells in mid-air, missing bed
+  contact, overhangs, wide bridges and build-volume fit. Address or explicitly accept every
+  warning; it is a geometric screen, not a slicer or strength check.
 - Before delivery, change the driving parameters through their intended range and back,
   then save/reopen the native design. A sketch that still has degrees of freedom can move
   unexpectedly: constrain it before relying on changes to its dimensions or placements.
@@ -42,7 +58,8 @@ the installed runtime rather than assuming identical behavior.
 
 The [small plate example](../../examples/plate.json) demonstrates the command format;
 only its extrusion thickness is a named parameter. For dimensions, clearances and supports,
-read the [shared FDM guidance](../fusion360/reference/fdm.md).
+read the [FDM guidance](reference/fdm.md) before designing fits, holes, threads, snaps,
+thin walls or overhangs.
 
 ## Persistent sessions and live modeling
 
@@ -61,7 +78,7 @@ an uncertain result: inspect the session or saved design before repeating modifi
 ## Slicing and legacy routing
 
 For slicing, preparation, submission or monitoring read the
-[shared Bambu workflow](../fusion360/reference/bambu.md). `b360` accepts SolidCraft STL/3MF
+[Bambu workflow](reference/bambu.md). `b360` accepts SolidCraft STL/3MF
 exports and currently targets A1. Selecting SolidCraft does not extend printer support.
 When finishing CAD intended for Bambu printing, complete the print preparation in the same
 task with `b360 optimize <exports...> --out <new-directory>`. Use the known printer setup and

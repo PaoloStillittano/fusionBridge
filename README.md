@@ -9,6 +9,7 @@ FusionBridge uses **SolidCraft by default** through `cad360`, which launches its
 ## What works today
 
 - **Model in SolidCraft:** run native command scripts, inspect geometry and parameters, render snapshots, save editable `.sc` designs and export STL/3MF/STEP. Its own MCP server can also be launched through `cad360 mcp`.
+- **Check printability on any backend:** `cad360 check` screens `.sc` designs or STL/3MF exports for open meshes, shells in mid-air, bed contact, overhangs, bridges and build-volume fit.
 - **Maintain Fusion designs:** existing Python scripts, helpers, document guards, inspection, FDM prechecks and exports remain available through unchanged `f360` commands.
 - **Prepare A1 jobs:** resolve installed printer/material/process presets, slice with the real Bambu Studio CLI, and inspect embedded G-code, settings, estimates and warnings.
 - **Review before printing:** produce a checked project for the official Bambu Studio interface and record observed submission states.
@@ -53,9 +54,10 @@ cad360 run examples/plate.json --save outputs/plate.sc \
   --out outputs/plate.stl --out outputs/plate.3mf
 cad360 eval outputs/plate.sc
 cad360 snapshot outputs/plate.sc --out outputs/plate.png --view iso
+cad360 check outputs/plate.sc --bed 256x256x256 --strict
 ```
 
-The example creates a **40 × 30 × 4 mm** plate with two **3.4 mm** through holes, **24 mm** apart. `plate_thickness` drives the extrusion; sketch sizes are numeric. Open the image and inspect the geometry before slicing. Keep the `.sc` for editable history. To change an existing design, pass its explicit path with `cad360 run changes.json --in outputs/plate.sc --save outputs/plate-revised.sc`.
+The example creates a **40 × 30 × 4 mm** plate with two **3.4 mm** through holes, **24 mm** apart. `plate_thickness` drives the extrusion; sketch sizes are numeric. Open the image and inspect the geometry before slicing. `check` exports the design to a temporary 3MF and applies the same FDM analysis as legacy `f360 fdm`; `--mode part` (default) evaluates each body at its own base, `--mode plate` keeps file positions on a global Z=0 bed. Keep the `.sc` for editable history. To change an existing design, pass its explicit path with `cad360 run changes.json --in outputs/plate.sc --save outputs/plate-revised.sc`.
 
 `cad360` preserves native commands, output, exit codes and MCP stdio. Backend selection does not translate scripts or native document formats. If SolidCraft is unavailable it reports an error; it never redirects work to Fusion.
 
@@ -99,7 +101,7 @@ Both commands use installed presets. For new exports without `--filament`, they 
 
 Each job needs a **new output directory**. It contains input copies, resolved presets, the exact command, slicer logs, checksums and a sliced `project.3mf`. Studio uses an isolated data directory, separate from the GUI's account settings.
 
-Choose `balanced`, `strength`, `detail` or `draft` for a starting process preset. You can specify installed process/material names, supports, plate type, orientation and selected process overrides. Use `b360 prepare --help` and the [Bambu workflow](skill/fusion360/reference/bambu.md) for details. Preset selection does not prove optimality or physical strength.
+Choose `balanced`, `strength`, `detail` or `draft` for a starting process preset. You can specify installed process/material names, supports, plate type, orientation and selected process overrides. Use `b360 prepare --help` and the [Bambu workflow](skill/cad360/reference/bambu.md) for details. Preset selection does not prove optimality or physical strength.
 
 For per-object settings, preserved layout, 3MF round-trip checks, toolpath regions and dimensional fit, see the [kit and fit guide](docs/kit-and-fit.md).
 
@@ -124,14 +126,15 @@ This repository provides **three CLIs, two skills and the legacy Fusion add-in**
 | `addin/FusionBridge/` | Legacy add-in; executes queued commands on Fusion's main thread |
 | `cli/f360` | Compatible legacy Fusion command-line client |
 | `cli/b360`, `cli/printbridge/` | Installed preset resolution, slicing, project integrity and observed-state records |
-| `skill/cad360/` | Default SolidCraft workflow for a local assistant |
-| `skill/fusion360/` | Legacy Fusion workflow and shared print references |
+| `cli/cad_check.py`, `cli/cad_fit.py` | Backend-independent mesh precheck and dimensional fit sheets |
+| `skill/cad360/` | Default SolidCraft workflow and shared intake, FDM and Bambu references |
+| `skill/fusion360/` | Legacy Fusion workflow, helpers and API notes |
 | `examples/plate.json`, `examples/plate.py` | SolidCraft and legacy Fusion examples |
 | `scripts/install.py` | Reversible user-level installation |
 
 ## Limits and privacy
 
-- Geometric checks are screening tools, not proof of adhesion, collision-free toolpaths, minimum wall thickness or load capacity. Legacy `f360 fdm --mode plate` checks global Z=0 and combined bounds; `part` checks individual bases. SolidCraft measurements do not replace those prechecks or slicer review.
+- Geometric checks are screening tools, not proof of adhesion, collision-free toolpaths, minimum wall thickness or load capacity. `cad360 check` and legacy `f360 fdm` share one analysis: `--mode plate` checks global Z=0 and combined bounds, `part` checks individual bases. Neither replaces slicer review.
 - In the Fusion backend, STEP explicitly rejects visible meshes; STL/3MF include supported visible solids and meshes with nonempty-file checks. SolidCraft exports follow its native contracts; inspect bodies and verify nonempty files.
 - A successful command reports execution. Also inspect feature health, geometry, warnings and Preview. FusionBridge rollback covers only supported appended timeline entries; inspect SolidCraft batch rollback results too. A timed-out command may still be running.
 - The legacy bridge listens on `127.0.0.1` and uses a private token file at `~/.fusion-bridge/connection.json`. Fusion `exec` runs Python inside your Fusion process: run trusted scripts only and do not expose the bridge publicly.
@@ -152,6 +155,6 @@ hooks and the GitHub Actions workflow are described in the [development guide](d
 
 Tests use synthetic fixtures and temporary directories. They do not use cloud accounts or start prints. Installer tests leave your real application and skill directories untouched. Live Fusion and Studio integration checks are separate; [VERIFICATION.md](VERIFICATION.md) states the recorded scope.
 
-After changing `helpers.py`, `commands.py` or `fdm.py`, run `f360 reload`. Changes to `server.py` or `FusionBridge.py` require stopping and restarting the add-in.
+`addin/FusionBridge/fbridge/fdm.py` is pure Python and also used by `cad360 check`; keep it free of Fusion imports. After changing `helpers.py`, `commands.py` or `fdm.py`, run `f360 reload`. Changes to `server.py` or `FusionBridge.py` require stopping and restarting the add-in.
 
-For modeling scripts, start with the [helper reference](skill/fusion360/reference/helpers.md), [Fusion API notes](skill/fusion360/reference/fusion-api.md), and [recipes](skill/fusion360/reference/recipes.md).
+For SolidCraft scripts, start with [examples/plate.json](examples/plate.json), `cad360 commands` and `cad360 exec engine.describe`. Legacy Fusion scripts use the [helper reference](skill/fusion360/reference/helpers.md), [Fusion API notes](skill/fusion360/reference/fusion-api.md), and [recipes](skill/fusion360/reference/recipes.md).

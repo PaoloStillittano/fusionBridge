@@ -4,7 +4,8 @@ Tables below assume the default setup: **0.4 nozzle, PLA**. For 0.2 nozzle, PETG
 smooth plate see [Printer options](#printer-options) at the end.
 
 Starting values: tolerances depend on printer, material and slicer. When a fit matters,
-put the clearance in a user parameter (`h.param('clr', 0.25)`) so it can be calibrated,
+put the clearance in a user parameter (SolidCraft `clr = 0.25`; legacy Fusion
+`h.param('clr', 0.25)`) so it can be calibrated,
 and suggest a small test print of the critical feature first.
 
 ## Walls and features
@@ -34,10 +35,10 @@ and suggest a small test print of the critical feature first.
 | M4 | 4.5 | 3.4 | 5.6 x 7 | 7.0 | 8.0 |
 | M5 | 5.5 | 4.3 | 6.4 x 8 | 8.0 | 9.5 |
 Insert hole sizes vary by brand: put them in parameters. Boss around an insert: >= 2 mm wall.
-Nut traps: `h.polygon(sk, 6, 5.5 + 0.3, flats=True)`.
+Nut traps: hexagon 5.5 + 0.3 mm across flats (legacy Fusion: `h.polygon(sk, 6, 5.5 + 0.3, flats=True)`).
 
 ## Overhangs, bridges, orientation
-- Overhangs up to ~45 deg from vertical print without support. `f360 fdm` reports anything steeper.
+- Overhangs up to ~45 deg from vertical print without support. `cad360 check` (legacy: `f360 fdm`) reports anything steeper.
 - Bridges (flat ceilings) up to ~10 mm print fine, longer ones sag.
 - Edges on the bed: **chamfer 0.4-0.8 mm** (avoids elephant foot, helps removal). Don't fillet
   bottom edges: the lower part of a fillet is an overhang. Fillets are fine on vertical edges
@@ -60,11 +61,14 @@ Nut traps: `h.polygon(sk, 6, 5.5 + 0.3, flats=True)`.
 - Cable/connector cutouts: +0.5 mm per side over the nominal connector size.
 
 ## Before export
-1. `f360 fdm --bed <printer>`: no `No flat face on the bed`, overhangs either intended
-   (supports) or redesigned.
-2. `f360 tree`: every body `solid: true`, no `feature_problems`.
-3. Export `.3mf` (keeps units, best for Bambu/Prusa/Orca) or `.stl` binary; `--each` for
-   multi-part prints. Tell the user which orientation the part was modeled in.
+1. `cad360 eval design.sc`: expected body count, no timeline errors, sketches constrained.
+   Legacy Fusion: `f360 tree`, every body `solid: true`, no `feature_problems`.
+2. `cad360 check design.sc --bed <printer> --strict` (or on the exported STL/3MF): closed,
+   consistently oriented mesh, no shell in mid-air, a flat face on the bed, overhangs either
+   intended (supports) or redesigned. Legacy Fusion: `f360 fdm --bed <printer>`.
+3. Export `.3mf` (keeps units, best for Bambu/Prusa/Orca) or `.stl` binary; separate files
+   for multi-part prints (legacy Fusion: `--each`). Tell the user which orientation the part
+   was modeled in.
 
 ## Printer options
 

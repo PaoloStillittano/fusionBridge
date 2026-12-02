@@ -84,7 +84,7 @@ def install_smoke(root, names):
                                  capture_output=True)
             if run.returncode:
                 raise ValueError('installed CLI help failed')
-        if not (user / '.agents/skills/fusion360/reference/bambu.md').is_file():
+        if not (user / '.agents/skills/cad360/reference/bambu.md').is_file():
             raise ValueError('installed skill references missing')
         if not (user / '.agents/skills/cad360/SKILL.md').is_file():
             raise ValueError('installed default CAD skill missing')
