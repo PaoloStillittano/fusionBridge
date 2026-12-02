@@ -1,0 +1,4 @@
+#!/bin/sh
+# Optional: git config --local core.hooksPath .githooks
+# Git runs non-bare pre-commit hooks from the worktree root.
+exec python3 scripts/check_privacy.py --staged
