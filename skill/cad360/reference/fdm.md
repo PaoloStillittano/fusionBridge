@@ -97,6 +97,15 @@ small precise mechanisms. Never mix: a part designed for 0.2 can fail with 0.4 (
 
 Suggest PETG when the function needs it (with the reason); otherwise PLA.
 
+### Material: TPU and fibre-filled (when the part needs them)
+| | TPU (95A/90A) | PLA-CF / PETG-CF |
+|---|---|---|
+| Choose for | parts that must flex or grip: feet, gaskets, bumpers, cases | stiff, matte, dimensionally stable parts |
+| Walls / features | >= 1.2 mm walls; avoid thin pins and long bridges; print slowly | as the base material; fibres make thin snaps brittle |
+| Fits | add about 0.1 mm per side: TPU compresses and drags | like PLA/PETG; slightly less shrink |
+| Supports | design them out: TPU supports are hard to remove | as the base material |
+| Hardware | external spool (not AMS) unless the preset is TPU for AMS; not on SuperTack | hardened steel nozzle only: fibres wear stainless nozzles |
+
 ### Plate: textured PEI (default) vs smooth PEI
 The plate doesn't change the geometry, only the bottom finish and therefore the orientation.
 - **Textured**: matte textured bottom, hides first-layer flaws, easy release. Good default, also for PETG.

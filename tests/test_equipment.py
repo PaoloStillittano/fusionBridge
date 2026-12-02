@@ -108,6 +108,14 @@ class EquipmentTests(unittest.TestCase):
         self.assertEqual(eq.apply_defaults(other)[0], {'nozzle': None, 'plate': None, 'filament': None})
         self.assertEqual(eq.apply_defaults(None), ({'nozzle': None, 'plate': None, 'filament': None}, []))
 
+    def test_hardened_nozzle_comes_from_the_mounted_printer(self):
+        data = self.base()
+        self.assertFalse(eq.nozzle_hardened(data, '0.4'))
+        data = eq.update(data, hardened=['0.4'])
+        self.assertTrue(eq.nozzle_hardened(data, '0.4'))
+        self.assertFalse(eq.nozzle_hardened(data, '0.2'))
+        self.assertFalse(eq.nozzle_hardened(None, '0.4'))
+
     def test_physical_changes_compare_job_with_mounted_setup(self):
         data = self.base()
         same = {'printer': 'Bambu Lab A1 0.4 nozzle', 'nozzle_mm': 0.4, 'plate': 'Textured PEI Plate',

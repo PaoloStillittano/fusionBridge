@@ -10,7 +10,7 @@ import subprocess
 import zipfile
 
 from . import equipment as eq
-from .presets import PLATES, PURPOSES
+from .presets import PLATES, PURPOSES, SLICEABLE_MATERIALS
 
 NEEDS = {
     'outdoor': 'UV and weather exposure',
@@ -31,7 +31,6 @@ NEEDS = {
 PLATE_TEMPERATURE = {'textured': 'textured_plate_temp', 'smooth': 'hot_plate_temp',
                      'cool': 'cool_plate_temp', 'supertack': 'supertack_plate_temp'}
 NOZZLE_HRC = {False: 20, True: 55}  # stainless versus hardened steel, Rockwell C
-SLICEABLE_TYPES = {'PLA', 'PETG'}
 WARPING = {'ASA', 'ABS', 'PC', 'PA', 'PET', 'PPS'}
 TARGETS = {'flexible': ['TPU'], 'outdoor': ['PETG', 'ASA'], 'heat': ['PETG', 'ASA', 'PC'],
            'impact': ['PETG'], 'snap-fit': ['PETG'], 'water': ['PETG'], 'rigid': ['PLA']}
@@ -197,6 +196,8 @@ def evaluate(combo, config, needs, shape, service_temp, mounted):
             add(-1, 'PETG prints slightly oversize and strings: loosen fits by 0.05 mm', True)
         elif fam == 'TPU':
             add(-4, 'TPU is not rigid', True)
+    if material == 'TPU':
+        add(0, 'feed TPU from the external spool holder, not the AMS', True)
     if fam == 'TPU' and 'flexible' not in needs and 'impact' not in needs:
         add(-3, 'TPU only when flexibility is required', True)
     if fam in WARPING and open_frame:
@@ -304,15 +305,17 @@ def recommend(paths, needs, profile, catalog, check, service_temp=None, top=3):
                         excluded.append(dict(entry, reason='; '.join(blockers)))
                         continue
                     sliceable = (printer['model'] in eq.SLICING_MODELS and eq.nozzle_key(diameter) in PURPOSES
-                                 and material in SLICEABLE_TYPES)
-                    entry.update(score=score, purpose=purpose, supports=supports, physical_changes=changes,
+                                 and material in SLICEABLE_MATERIALS)
+                    entry.update(hardened=combo['hardened'], score=score, purpose=purpose, supports=supports,
+                                 physical_changes=changes,
                                  reasons=reasons, cautions=cautions, sliceable_by_b360=sliceable)
                     if sliceable:
                         # Omitting --supports keeps optimize's tree supports with automatic removal.
                         entry['command'] = ['b360', 'optimize', *paths, '--out', 'NEW_JOB_DIRECTORY',
                                             '--nozzle', eq.nozzle_key(diameter), '--plate', plate,
                                             '--filament', name, '--purpose', purpose] + (
-                                                ['--supports', 'none'] if supports == 'none' else [])
+                                                ['--supports', 'none'] if supports == 'none' else []) + (
+                                                ['--hardened-nozzle'] if combo['hardened'] else [])
                     ranked.append(entry)
     ranked.sort(key=lambda e: (-e['score'], len(e['physical_changes']), e['filament'], e['nozzle'], e['plate']))
     for index, entry in enumerate(ranked, 1):

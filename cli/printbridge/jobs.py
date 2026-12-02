@@ -13,7 +13,7 @@ from .studio import inspect_project, locate, run_slice, sha256
 
 def prepare(inputs, out, app=None, nozzle='0.4', purpose='balanced', filament=None,
             process=None, plate='textured', supports='auto', orientation='preserve',
-            overrides=None, timeout=600, arrange=True, kit=None):
+            overrides=None, timeout=600, arrange=True, kit=None, hardened=False):
     files = [Path(p).expanduser().resolve() for p in inputs]
     if kit is not None:
         if files or orientation != 'preserve':
@@ -35,7 +35,7 @@ def prepare(inputs, out, app=None, nozzle='0.4', purpose='balanced', filament=No
         raise ValueError('Output directory already exists; use a new job directory: %s' % dest)
     info = locate(app)
     config = configuration(Presets(info['profiles']), nozzle, purpose, filament, process,
-                           plate, supports, overrides)
+                           plate, supports, overrides, hardened=hardened)
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Reserve the bundle before invoking Studio; a failed job is retained for diagnostics.
     dest.mkdir()

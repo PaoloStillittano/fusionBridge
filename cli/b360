@@ -112,7 +112,8 @@ def recommend_command(args):
     def slice_one(entry, destination):
         return optimize(slice_inputs, destination, app=args.app, nozzle=entry['nozzle'], plate=entry['plate'],
                         filament=entry['filament'], purpose=entry['purpose'],
-                        supports='none' if entry['supports'] == 'none' else None, timeout=args.timeout)
+                        supports='none' if entry['supports'] == 'none' else None, timeout=args.timeout,
+                        hardened=entry.get('hardened', False))
 
     comparison = compare(ranked, out, slice_one, args.slice)
     (out / 'comparison.json').write_text(json.dumps(dict(result, comparison=comparison), ensure_ascii=False, indent=2))
@@ -148,6 +149,9 @@ def main(argv=None):
         s.add_argument('--orientation', choices=['preserve', 'auto'], default='preserve')
         s.add_argument('--set-process', nargs=2, action='append', default=[], metavar=('KEY', 'VALUE'))
         s.add_argument('--timeout', type=float, default=600)
+        s.add_argument('--hardened-nozzle', action='store_true',
+                       help='the nozzle is hardened steel (needed for fibre-filled filaments); '
+                            'default: as declared in the equipment profile')
     prep.set_defaults(purpose='balanced', supports='auto')
     prep.add_argument('--kit', help='JSON manifest selecting named objects from a native one-plate 3MF')
     prep.add_argument('--layout', choices=['auto', 'preserve'], default='auto',
@@ -233,7 +237,8 @@ def main(argv=None):
             result = optimize(args.inputs, args.out, parts=args.parts, regions=args.regions, app=args.app,
                               nozzle=chosen['nozzle'], purpose=args.purpose, filament=chosen['filament'],
                               process=args.process, plate=chosen['plate'], supports=args.supports,
-                              orientation=args.orientation, overrides=dict(args.set_process), timeout=args.timeout)
+                              orientation=args.orientation, overrides=dict(args.set_process), timeout=args.timeout,
+                              hardened=args.hardened_nozzle or eq.nozzle_hardened(profile, chosen['nozzle'] or '0.4'))
             selection = json.loads((Path(result['job']) / 'job.json').read_text()).get('selection')
             result['equipment'] = eq.report(profile, selection, notes, path=args.equipment)
         else:
@@ -243,7 +248,8 @@ def main(argv=None):
                              purpose=args.purpose, filament=chosen['filament'], process=args.process,
                              plate=chosen['plate'] or 'textured', supports=args.supports,
                              orientation=args.orientation, overrides=dict(args.set_process), timeout=args.timeout,
-                             arrange=args.layout == 'auto', kit=args.kit)
+                             arrange=args.layout == 'auto', kit=args.kit,
+                             hardened=args.hardened_nozzle or eq.nozzle_hardened(profile, chosen['nozzle'] or '0.4'))
             result = {'ok': True, 'job': str(Path(args.out).expanduser().resolve()), 'status': result['status'],
                       'selection': result['selection'], 'project': result['project'],
                       'cloud_state': result['cloud_state'], **({'kit': result['kit']} if 'kit' in result else {}),

@@ -97,7 +97,8 @@ def settings_for_intent(project, job, intents, files, native, app):
         values = {}
         if 'purpose' in specification:
             selected = configuration(catalog, nozzle, specification['purpose'],
-                                     filament=job['selection']['filament'])
+                                     filament=job['selection']['filament'],
+                                     hardened=job['selection'].get('nozzle_type') == 'hardened_steel')
             values.update({k: selected['process'][k] for k in sorted(PROCESS_INTENT & selected['process'].keys())})
         values.update(specification.get('settings', {}))
         for imported in source_names[name]:
@@ -207,7 +208,8 @@ def candidate_issues(reference, proposal, before, after, has_brim=False):
 
 
 def optimize(inputs, out, *, parts=None, regions=None, app=None, nozzle=None, plate=None, filament=None,
-             process=None, purpose=None, supports=None, orientation='preserve', timeout=600, overrides=None):
+             process=None, purpose=None, supports=None, orientation='preserve', timeout=600, overrides=None,
+             hardened=False):
     files = [Path(item).expanduser().resolve() for item in inputs]
     if not files:
         raise ValueError('Provide finished STL/3MF exports or one native Studio project')
@@ -251,7 +253,7 @@ def optimize(inputs, out, *, parts=None, regions=None, app=None, nozzle=None, pl
                'plate': plate or 'textured', 'filament': filament or (source_options.get('filament_settings_id') or [None])[0],
                'process': process or (source_options.get('print_settings_id') if purpose is None else None),
                'purpose': purpose or 'balanced', 'supports': supports or default_supports,
-               'overrides': settings, 'timeout': timeout}
+               'overrides': settings, 'timeout': timeout, 'hardened': hardened}
     if options['nozzle'] not in PURPOSES:
         raise ValueError('Automatic optimization supports A1 nozzles of 0.4 or 0.2 mm')
     dest.mkdir(parents=True, exist_ok=False)

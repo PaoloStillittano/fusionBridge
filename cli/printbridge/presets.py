@@ -81,6 +81,35 @@ STUDIO_PROCESS_VALUES = {
 }
 
 
+# Materials verified with real A1 slicing. Fibre-filled presets need a hardened nozzle; plain TPU
+# is fed from the external spool, while Bambu's TPU-AMS type is meant for the AMS.
+SLICEABLE_MATERIALS = frozenset({'PLA', 'PETG', 'TPU', 'TPU-AMS', 'PLA-CF', 'PETG-CF'})
+PLATE_TEMPERATURE_KEYS = {'textured': 'textured_plate_temp', 'smooth': 'hot_plate_temp',
+                          'cool': 'cool_plate_temp', 'supertack': 'supertack_plate_temp'}
+STAINLESS_HRC = 20
+
+
+def material_requirements(filament_config, plate, hardened=False):
+    """Hardware conditions from the preset itself: nozzle hardness, plate support, feed path."""
+    material = (filament_config.get('filament_type') or [''])[0]
+    if material and material not in SLICEABLE_MATERIALS:
+        raise ValueError('This A1 workflow supports %s presets; %s is not verified yet'
+                         % (', '.join(sorted(SLICEABLE_MATERIALS)), material))
+    required = float((filament_config.get('required_nozzle_HRC') or ['0'])[0] or 0)
+    if required > STAINLESS_HRC and not hardened:
+        raise ValueError('%s needs a hardened steel nozzle (HRC %g); declare it with --hardened-nozzle '
+                         'or as hardened in the equipment profile' % (filament_config.get('name'), required))
+    temperature = (filament_config.get(PLATE_TEMPERATURE_KEYS[plate]) or [''])[0]
+    if str(temperature).strip() in ('0', '0.0'):
+        raise ValueError('%s does not support the %s' % (filament_config.get('name'), PLATES[plate]))
+    notes = []
+    if material == 'TPU':
+        notes.append('feed TPU from the external spool holder, not the AMS')
+    if required > STAINLESS_HRC:
+        notes.append('abrasive filament: hardened steel nozzle required')
+    return material, notes
+
+
 def normalize_plate(value):
     if isinstance(value, str) and value.strip().casefold() in {
         'supertack', 'supertack plate', 'cool plate supertack', 'bambu cool plate supertack',
@@ -90,7 +119,7 @@ def normalize_plate(value):
 
 
 def configuration(catalog, nozzle='0.4', purpose='balanced', filament=None, process=None,
-                  plate='textured', supports='auto', overrides=None):
+                  plate='textured', supports='auto', overrides=None, hardened=False):
     machine_name = 'Bambu Lab A1 %s nozzle' % nozzle
     machine, machine_sources = catalog.resolve('machine', machine_name)
     process_name = process or PURPOSES[nozzle][purpose]
@@ -101,9 +130,9 @@ def configuration(catalog, nozzle='0.4', purpose='balanced', filament=None, proc
         compatible = config.get('compatible_printers', [])
         if compatible and machine_name not in compatible:
             raise ValueError('%s is not compatible with %s' % (config['name'], machine_name))
-    material = filament_config.get('filament_type', [])
-    if material and material[0] not in ('PLA', 'PETG'):
-        raise ValueError('This A1 workflow currently supports PLA and PETG presets only')
+    material, requirements = material_requirements(filament_config, plate, hardened)
+    if hardened:
+        machine['nozzle_type'] = ['hardened_steel']
     changes = {'enable_support': '0' if supports == 'none' else '1'}
     if supports != 'none':
         changes['support_type'] = 'tree(auto)' if supports == 'tree' else 'normal(auto)'
@@ -124,7 +153,9 @@ def configuration(catalog, nozzle='0.4', purpose='balanced', filament=None, proc
     return {'machine': machine, 'process': process_config, 'filament': filament_config,
             'selection': {'printer': machine_name, 'nozzle_mm': float(nozzle), 'purpose': purpose,
                           'process': process_name, 'filament': filament_name,
-                          'plate': PLATES[plate], 'supports': supports},
+                          'plate': PLATES[plate], 'supports': supports, 'material': material,
+                          'nozzle_type': (machine.get('nozzle_type') or ['unknown'])[0],
+                          'requirements': requirements},
             'process_overrides': changes,
             'sources': {'machine': machine_sources, 'process': process_sources,
                         'filament': filament_sources}}

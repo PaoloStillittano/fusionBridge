@@ -67,6 +67,32 @@ class PresetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'compatible'):
             configuration(Presets(self.root), process='wrong')
 
+    def test_material_requirements_follow_preset_facts(self):
+        self.preset('machine', 'Bambu Lab A1 0.4 nozzle', default_filament_profile=['PLA'],
+                    nozzle_type=['stainless_steel'])
+        self.preset('process', 'default', layer_height='0.2')
+        plates = dict(textured_plate_temp=['45'], supertack_plate_temp=['0'], hot_plate_temp=['45'],
+                      cool_plate_temp=['30'])
+        self.preset('filament', 'TPU', filament_type=['TPU'], required_nozzle_HRC=['3'], **plates)
+        self.preset('filament', 'TPU AMS', filament_type=['TPU-AMS'], required_nozzle_HRC=['3'], **plates)
+        self.preset('filament', 'PLA-CF', filament_type=['PLA-CF'], required_nozzle_HRC=['40'],
+                    **dict(plates, supertack_plate_temp=['50']))
+        self.preset('filament', 'ASA', filament_type=['ASA'], required_nozzle_HRC=['3'], **plates)
+        catalog = Presets(self.root)
+        tpu = configuration(catalog, process='default', filament='TPU')['selection']
+        self.assertEqual(tpu['material'], 'TPU')
+        self.assertEqual(tpu['requirements'], ['feed TPU from the external spool holder, not the AMS'])
+        self.assertEqual(configuration(catalog, process='default', filament='TPU AMS')['selection']['requirements'], [])
+        with self.assertRaisesRegex(ValueError, 'does not support the Supertack'):
+            configuration(catalog, process='default', filament='TPU', plate='supertack')
+        with self.assertRaisesRegex(ValueError, 'hardened steel nozzle'):
+            configuration(catalog, process='default', filament='PLA-CF', plate='supertack')
+        fibre = configuration(catalog, process='default', filament='PLA-CF', plate='supertack', hardened=True)
+        self.assertEqual(fibre['machine']['nozzle_type'], ['hardened_steel'])
+        self.assertEqual(fibre['selection']['nozzle_type'], 'hardened_steel')
+        with self.assertRaisesRegex(ValueError, 'ASA is not verified'):
+            configuration(catalog, process='default', filament='ASA')
+
     def test_machine_gcode_cannot_be_overridden_as_process(self):
         self.preset('machine', 'Bambu Lab A1 0.4 nozzle', default_filament_profile=['PLA'])
         self.preset('process', 'default', layer_height='0.2')

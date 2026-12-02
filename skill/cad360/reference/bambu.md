@@ -41,7 +41,12 @@ combinations for the part and returns a ready `b360 optimize` command for each s
 With `--slice N --out NEW_DIRECTORY` it slices the best setups (diversified, plus the mounted one
 as reference) and compares estimates, warnings and support; each run is a normal job directory. Without a profile the default design setup is 0.4 mm / PLA / textured PEI, not
 an assertion about the hardware currently mounted. Use the user's exact filament brand/profile when known.
-Other installed compatible PLA/PETG system presets can be chosen by exact name.
+Other installed compatible system presets of PLA, PETG, TPU, TPU-AMS, PLA-CF and PETG-CF can be
+chosen by exact name. b360 enforces what the preset states: a plate whose temperature is 0 is
+refused (TPU on SuperTack), fibre-filled presets need `--hardened-nozzle` or a hardened nozzle in
+the equipment profile (the project then declares `nozzle_type = hardened_steel`), and plain TPU
+reports that it must be fed from the external spool. Other materials (ASA, ABS, PA, PC) are not
+verified for this open-frame A1 workflow and are refused.
 
 Supported `prepare` options:
 

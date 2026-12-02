@@ -2,7 +2,7 @@
 
 FusionBridge usa **SolidCraft come CAD predefinito**, attraverso `cad360`. Autodesk Fusion resta un backend **legacy compatibile**: `f360`, add-in, script Python e comandi esistenti mantengono il loro comportamento. `b360` prepara progetti Bambu Studio dagli STL/3MF prodotti da entrambi.
 
-**Oggi il percorso supportato è macOS; la preparazione di stampa riguarda Bambu Lab A1**, ugelli 0.4/0.2 mm e preset PLA/PETG compatibili. SolidCraft fornisce la propria CLI e il proprio server MCP; `cad360` li richiama. Il progetto non implementa un altro server MCP o un agente autonomo.
+**Oggi il percorso supportato è macOS; la preparazione di stampa riguarda Bambu Lab A1**, ugelli 0.4/0.2 mm e preset compatibili PLA, PETG, TPU, TPU for AMS, PLA-CF e PETG-CF. I filamenti con fibra richiedono un ugello temprato (`--hardened-nozzle` o profilo dell'attrezzatura); il TPU normale va alimentato dalla bobina esterna. SolidCraft fornisce la propria CLI e il proprio server MCP; `cad360` li richiama. Il progetto non implementa un altro server MCP o un agente autonomo.
 
 [README completo](../README.md) · [Installazione e problemi comuni](installation.md) · [Skill predefinita](../skill/cad360/SKILL.md) · [Skill Fusion legacy](../skill/fusion360/SKILL.md)
 

@@ -15,7 +15,7 @@ FusionBridge uses **SolidCraft by default** through `cad360`, which launches its
 - **Know your equipment:** a local profile records owned nozzles, plates and filaments and the mounted setup, can import the Bambu Studio GUI selection, and supplies job defaults and physical-change warnings.
 - **Review before printing:** produce a checked project for the official Bambu Studio interface and record observed submission states.
 
-**Supported installation: macOS. Current slicing target: Bambu Lab A1**, with 0.4 or 0.2 mm nozzles and installed compatible PLA/PETG presets. Windows/Linux installation and other printer models are not currently supported by this workflow.
+**Supported installation: macOS. Current slicing target: Bambu Lab A1**, with 0.4 or 0.2 mm nozzles and installed compatible PLA, PETG, TPU, TPU for AMS, PLA-CF and PETG-CF presets. Fibre-filled presets need a hardened nozzle (`--hardened-nozzle` or the equipment profile); plain TPU is fed from the external spool. Windows/Linux installation and other printer models are not currently supported by this workflow.
 
 Cloud submission and physical print completion remain **unverified**. `b360` does not upload files or start a print. Sending a job uses the authenticated Bambu Studio interface, manually or through an assistant with computer-control tools. See [verification scope](VERIFICATION.md).
 

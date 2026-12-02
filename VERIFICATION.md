@@ -46,6 +46,14 @@ This document separates recorded integration results from behavior that has not 
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
 
+## TPU and fibre-filled materials — 2 December 2026
+
+- Bambu Studio **02.08.02.61** sliced the SolidCraft example plate for an A1 0.4 mm nozzle with Bambu TPU 95A HF and Bambu TPU for AMS on textured PEI, Bambu PLA-CF on SuperTack and Bambu PETG-CF on textured PEI. Each project contained G-code and the expected `filament_type` (TPU, TPU-AMS, PLA-CF, PETG-CF), with estimates between 13 m 06 s and 14 m 24 s. The only slicer warning was the traditional-timelapse notice also seen with PLA.
+- With `--hardened-nozzle` the fibre projects declared `nozzle_type = hardened_steel` in settings and G-code; TPU kept `stainless_steel`. Plain TPU reported the external-spool requirement; TPU for AMS did not.
+- b360 refused TPU on SuperTack (preset plate temperature 0), PLA-CF without a hardened nozzle (preset HRC 40) and ASA (not verified), before running the slicer.
+- `b360 recommend --slice 1` selected and sliced TPU for `flexible` and PLA-CF for `rigid` on a profile with a hardened nozzle, the latter compared with the mounted PLA reference.
+- These checks cover slicing only. Feeding, adhesion and print quality of TPU or fibre filaments have not been observed on a physical print.
+
 ## Sliced comparison of recommended setups — 2 December 2026
 
 - `b360 recommend --slice 3` on the SolidCraft example plate (`.sc` exported once to a 3MF) ran `optimize` for three setups in about 8 s with Bambu Studio **02.08.02.61**. With `water`, PETG on SuperTack was selected; the alternatives differed only by physical changes, with estimates within 10 s and 0.05 g.

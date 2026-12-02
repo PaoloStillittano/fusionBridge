@@ -17,6 +17,7 @@ from printbridge.recommend import compare, parse_needs, recommend  # noqa: E402
 A04, A02 = 'Bambu Lab A1 0.4 nozzle', 'Bambu Lab A1 0.2 nozzle'
 PLA, PLA02, PETG, TPU, PLACF = ('Bambu PLA Basic @BBL A1', 'Bambu PLA Basic @BBL A1 0.2 nozzle',
                                 'Bambu PETG HF @BBL A1', 'Bambu TPU 95A HF @BBL A1', 'Bambu PLA-CF @BBL A1')
+ASA = 'Bambu ASA @BBL A1 0.4 nozzle'
 
 
 def shape(size=(40, 30, 4), contact=1200, over45=0.0, over40=0.0, bridge=0.0, warnings=()):
@@ -53,6 +54,8 @@ class RecommendTests(unittest.TestCase):
                     **dict(plates, supertack_plate_temp=['0']))
         self.preset('filament', PLACF, filament_id='GFA50', filament_type=['PLA-CF'], compatible_printers=[A04],
                     temperature_vitrification=['45'], required_nozzle_HRC=['40'], **plates)
+        self.preset('filament', ASA, filament_id='GFB01', filament_type=['ASA'], compatible_printers=[A04],
+                    temperature_vitrification=['100'], required_nozzle_HRC=['3'], **plates)
         self.catalog = Presets(self.presets)
         self.profile = eq.update(None, printer='A1', model='Bambu Lab A1', nozzle='0.4', plate='textured',
                                  slots=[(1, PLA, None)], add_nozzles=['0.2'], add_plates=['smooth'],
@@ -111,7 +114,7 @@ class RecommendTests(unittest.TestCase):
         close = self.run_rules('heat', service_temp=65)['recommendations'][0]
         self.assertTrue(any('under 10 C margin' in c for c in close['cautions']))
 
-    def test_flexible_needs_tpu_which_is_not_sliceable_yet(self):
+    def test_flexible_needs_tpu_fed_from_the_external_spool(self):
         result = self.run_rules('flexible')
         self.assertFalse(result['ok'])
         self.assertEqual(result['consider_acquiring'][0]['installed_presets_to_consider'], [TPU])
@@ -120,8 +123,10 @@ class RecommendTests(unittest.TestCase):
         self.assertTrue(result['ok'])
         self.assertEqual({r['material'] for r in result['recommendations']}, {'TPU'})
         self.assertNotIn('supertack', {r['plate'] for r in result['recommendations']})
-        self.assertFalse(result['recommendations'][0]['sliceable_by_b360'])
-        self.assertNotIn('command', result['recommendations'][0])
+        best = result['recommendations'][0]
+        self.assertTrue(best['sliceable_by_b360'])
+        self.assertIn('--filament', best['command'])
+        self.assertTrue(any('external spool' in c for c in best['cautions']))
 
     def test_abrasive_filament_requires_a_hardened_nozzle(self):
         profile = eq.update(self.profile, add_filaments=[(PLACF, None)])
@@ -218,9 +223,10 @@ class RecommendTests(unittest.TestCase):
         self.assertEqual(result['runs'][0]['time'], '10m 00s')
 
     def test_compare_skips_unsliceable_and_reports_total_failure(self):
-        profile = eq.update(self.profile, add_filaments=[(TPU, None)])
-        ranked = self.run_rules('impact', profile=profile, top=20)['recommendations']
-        ranked.sort(key=lambda e: e['sliceable_by_b360'])  # put the TPU setups first
+        profile = eq.update(self.profile, add_filaments=[(ASA, None)])
+        ranked = self.run_rules('outdoor', profile=profile, top=20)['recommendations']
+        self.assertFalse([e for e in ranked if e['material'] == 'ASA'][0]['sliceable_by_b360'])
+        ranked.sort(key=lambda e: e['sliceable_by_b360'])  # put the unverified ASA setups first
         for index, entry in enumerate(ranked, 1):
             entry['rank'] = index
         slice_one, calls = self.fake_slicer({e['rank']: ValueError('no slicer') for e in ranked})

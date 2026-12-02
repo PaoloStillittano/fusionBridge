@@ -211,6 +211,16 @@ def defaults(data):
     return result
 
 
+def nozzle_hardened(data, nozzle):
+    """True when the profile's mounted printer owns this nozzle diameter as hardened steel."""
+    current = (data or {}).get('current')
+    if not current or nozzle is None:
+        return False
+    printer = data['printers'][current['printer']]
+    return any(nozzle_key(n['diameter']) == nozzle_key(nozzle) and n.get('hardened')
+               for n in printer.get('nozzles', []))
+
+
 def apply_defaults(data, nozzle=None, plate=None, filament=None):
     """Explicit choice > mounted profile. Unfilled values stay None for built-in defaults."""
     mounted = defaults(data)
