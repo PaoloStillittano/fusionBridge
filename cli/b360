@@ -13,6 +13,7 @@ from printbridge.jobs import handoff, prepare, record, status
 from printbridge.optimize import native_project, optimize
 from printbridge.presets import PLATES, PURPOSES, Presets
 from printbridge.project import compare_projects
+from printbridge.recommend import NEEDS, parse_needs, recommend
 from printbridge.studio import doctor, inspect_project, locate
 from printbridge.toolpaths import inspect_toolpaths
 
@@ -72,6 +73,24 @@ def equipment_command(args):
     return result
 
 
+def recommend_command(args):
+    import cad_check
+    if args.top < 1:
+        raise ValueError('--top must be at least 1')
+
+    def solidcraft():
+        from importlib.machinery import SourceFileLoader
+        launcher = SourceFileLoader('cad360_launcher', str(Path(__file__).resolve().with_name('cad360'))).load_module()
+        return launcher.solidcraft_executable()
+
+    def check(paths, overhang):
+        return cad_check.check(paths, overhang=overhang, mode='part', solidcraft=solidcraft)
+
+    paths = [str(Path(item).expanduser().resolve()) for item in args.inputs]
+    return recommend(paths, parse_needs(args.needs), eq.load(args.equipment), eq.catalog_for(args.app), check,
+                     service_temp=args.service_temp, top=args.top)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app', help='Bambu Studio .app or executable (default: installed macOS app)')
@@ -122,6 +141,11 @@ def main(argv=None):
     s.add_argument('--remove-plate', action='append', default=[], choices=list(PLATES))
     s.add_argument('--remove-filament', action='append', default=[], metavar='PRESET')
     s.add_argument('--studio-conf', help='BambuStudio.conf to read for sync (default: the macOS user file)')
+    s = sub.add_parser('recommend', help='rank owned printer/nozzle/plate/filament combinations for a part')
+    s.add_argument('inputs', nargs='+', help='STL/3MF exports or a SolidCraft .sc design')
+    s.add_argument('--needs', default='', help='comma-separated: ' + ', '.join(NEEDS))
+    s.add_argument('--service-temp', type=float, metavar='C', help='hottest use temperature; "heat" implies 60')
+    s.add_argument('--top', type=int, default=3, help='recommendations to return (default 3)')
     s = sub.add_parser('inspect', help='read settings, sliced plates and estimates from a 3MF')
     s.add_argument('project')
     s.add_argument('--compare', metavar='REFERENCE', help='compare effective settings against a reference 3MF')
@@ -161,6 +185,8 @@ def main(argv=None):
             result = record(args.job, args.state, args.printer, args.evidence, args.task_id)
         elif args.command == 'equipment':
             result = equipment_command(args)
+        elif args.command == 'recommend':
+            result = recommend_command(args)
         elif args.command == 'optimize':
             profile = eq.load(args.equipment)
             files = [Path(item).expanduser().resolve() for item in args.inputs]

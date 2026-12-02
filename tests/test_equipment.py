@@ -116,6 +116,8 @@ class EquipmentTests(unittest.TestCase):
         changed = dict(same, nozzle_mm=0.2, plate='High Temp Plate', filament='Bambu PETG HF @BBL A1')
         self.assertEqual(len(eq.physical_changes(data, changed)), 3)
         self.assertEqual(eq.physical_changes(None, changed), [])
+        variant = dict(same, nozzle_mm=0.2, filament='Bambu PLA Basic @BBL A1 0.2 nozzle')
+        self.assertEqual(len(eq.physical_changes(data, variant)), 1)  # nozzle only: same spool
 
     def test_freshness_warns_when_stale_or_studio_is_newer(self):
         data = self.base()

@@ -46,6 +46,13 @@ This document separates recorded integration results from behavior that has not 
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
 
+## Rule-based setup recommendation — 2 December 2026
+
+- `b360 recommend` ranked the user's synced profile (A1, 0.4 mm, SuperTack, one loaded PLA preset) for the SolidCraft example plate. With `flexible` it found no owned combination and named installed TPU presets to consider; with `fine-detail` and `visible-bottom` it named the missing 0.2 mm nozzle and smooth plate.
+- On a temporary profile extended with a 0.2 mm nozzle, a smooth plate and PETG, the revolved bowl (230 mm) ranked 12 combinations from installed Studio **02.08.02.61** presets: the mounted PLA without needs, PETG for `water`, the smooth plate for `visible-bottom,rigid`, and the 0.2 mm variant of the loaded filament for `fine-detail` with a 3-4x time caution. Nozzle variants of a loaded filament are treated as the same spool.
+- Synthetic tests cover mounted preference, material rules, nozzle variants and missing variants, large-part nozzle penalty, plate finish, service temperature, TPU and abrasive exclusions, supports from overhangs, tall narrow parts, oversize parts, the built-in fallback and the CLI on a real mesh. `python3 scripts/check.py` passed 121 tests with its static and clean-copy installer checks.
+- Rankings were not sliced or printed in this check; comparing sliced alternatives is phase 3.
+
 ## Equipment profile and Studio GUI import — 2 December 2026
 
 - `b360 equipment sync` imported the local Bambu Studio **02.08.02.61** GUI selection: A1, 0.4 mm nozzle preset and one loaded filament preset with its color. The plate selection was reported for information only and not recorded as mounted. The resulting profile and command output contained no device identifier or access code; validation against installed presets passed.

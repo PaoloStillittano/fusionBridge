@@ -23,6 +23,7 @@ SLICING_MODELS = {'Bambu Lab A1'}  # verified b360 target; others are inventory 
 STALE_DAYS = 7
 MACHINE = re.compile(r'^(?P<model>.+) (?P<nozzle>\d+(?:\.\d+)?) nozzle$')
 COLOR = re.compile(r'^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$')
+NOZZLE_VARIANT = re.compile(r' \d+(?:\.\d+)? nozzle$')
 
 
 def now():
@@ -248,8 +249,9 @@ def physical_changes(data, selection):
     if 'plate' in mounted and selection.get('plate') and selection['plate'] != PLATES[mounted['plate']]:
         changes.append('plate %s in the job, %s mounted: change the plate before printing'
                        % (selection['plate'], PLATES[mounted['plate']]))
-    loaded = mounted.get('loaded_filaments', [])
-    if loaded and selection.get('filament') and selection['filament'] not in loaded:
+    # Studio names nozzle variants of one filament "<preset> 0.2 nozzle": same spool.
+    loaded = {NOZZLE_VARIANT.sub('', name) for name in mounted.get('loaded_filaments', [])}
+    if loaded and selection.get('filament') and NOZZLE_VARIANT.sub('', selection['filament']) not in loaded:
         changes.append('filament %r is not loaded: load it before printing' % selection['filament'])
     return changes
 

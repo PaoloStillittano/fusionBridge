@@ -36,7 +36,8 @@ Start from the requested function, finish, load direction, mating surfaces and h
 actually available: `b360 equipment show` lists owned and mounted equipment, and omitted
 `--nozzle`, `--plate` and `--filament` default to the mounted setup (filament only when a single
 preset is loaded). Each job reports `equipment.physical_changes`; resolve them with the user
-before printing. Without a profile the default design setup is 0.4 mm / PLA / textured PEI, not
+before printing. `b360 recommend PART --needs ...` ranks the owned printer/nozzle/plate/filament
+combinations for the part and returns a ready `b360 optimize` command for each sliceable one. Without a profile the default design setup is 0.4 mm / PLA / textured PEI, not
 an assertion about the hardware currently mounted. Use the user's exact filament brand/profile when known.
 Other installed compatible PLA/PETG system presets can be chosen by exact name.
 

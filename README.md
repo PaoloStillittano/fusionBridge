@@ -96,6 +96,14 @@ b360 equipment show
 
 The profile is stored at `~/.config/fusionbridge/equipment.json` (override with `B360_EQUIPMENT` or `b360 --equipment PATH`), outside the repository. Names are checked against installed Studio presets and a mismatched change is not saved. `sync` reads only the selected machine preset, filament list/colors and plate selection from Studio's local configuration, never account data, access codes or device identifiers. It mirrors the printer only after Sync in Studio, and the plate always stays a manual declaration.
 
+To pick the combination for a part, describe what it must withstand:
+
+```bash
+b360 recommend outputs/plate.sc --needs outdoor,impact
+```
+
+`recommend` ranks only owned combinations. It uses installed preset facts (material type, nozzle variants, supported plates, required nozzle hardness, softening temperature), the part geometry from `cad360 check` (size, overhangs, bridges, footprint) and your stated needs (`outdoor`, `heat`, `water`, `impact`, `snap-fit`, `flexible`, `rigid`, `strength`, `fine-detail`, `aesthetic`, `fast`, `visible-bottom`, `textured-bottom`, `no-supports`; `--service-temp C`). Each recommendation lists reasons, cautions, physical changes from the mounted setup and a ready `b360 optimize` command when b360 can slice it. Excluded combinations state why, and `consider_acquiring` names installed presets or equipment that would meet an unmet need. The ranking is explainable, not an optimum, and does not measure wall thickness or strength.
+
 With a profile, omitted `--nozzle`, `--plate` and `--filament` default to the mounted setup (the filament only when a single preset is loaded), `cad360 check` uses the mounted printer's build volume, and every job reports `equipment.physical_changes`. The profile is a declaration, not live printer telemetry.
 
 ## Slice for Bambu A1

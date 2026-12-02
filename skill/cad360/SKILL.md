@@ -23,6 +23,14 @@ nozzle, plate and single loaded filament when options are omitted, and report ev
 `physical_changes` a job would need. Design for the mounted setup unless the part needs another
 owned option; then say why and let the user confirm the physical change.
 
+- To choose a setup for a part, run `b360 recommend <part.sc|stl|3mf> --needs <list>` with the
+  needs the user stated or the function implies (outdoor, heat, water, impact, snap-fit,
+  flexible, rigid, strength, fine-detail, aesthetic, fast, visible-bottom, textured-bottom,
+  no-supports; `--service-temp C` for a known temperature). It ranks only owned combinations
+  from installed preset facts and geometry, lists physical changes, cautions and exclusions, and
+  `consider_acquiring` when nothing owned fits. Present the top choice with its reasons and
+  changes; use its `command` (replace `NEW_JOB_DIRECTORY`) once the user accepts any change.
+  The ranking is a starting point, not proof: slice and review Preview.
 - When the user says what they mounted or loaded, record it: `b360 equipment set --nozzle 0.2`,
   `--plate smooth`, `--slot 1 "EXACT PRESET" "#RRGGBB"`, `--own-filament "EXACT PRESET"`.
   Names must match installed Studio presets; a refused change is not saved.
