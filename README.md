@@ -12,6 +12,7 @@ FusionBridge uses **SolidCraft by default** through `cad360`, which launches its
 - **Check printability on any backend:** `cad360 check` screens `.sc` designs or STL/3MF exports for open meshes, shells in mid-air, bed contact, overhangs, bridges and build-volume fit.
 - **Maintain Fusion designs:** existing Python scripts, helpers, document guards, inspection, FDM prechecks and exports remain available through unchanged `f360` commands.
 - **Prepare A1 jobs:** resolve installed printer/material/process presets, slice with the real Bambu Studio CLI, and inspect embedded G-code, settings, estimates and warnings.
+- **Know your equipment:** a local profile records owned nozzles, plates and filaments and the mounted setup, can import the Bambu Studio GUI selection, and supplies job defaults and physical-change warnings.
 - **Review before printing:** produce a checked project for the official Bambu Studio interface and record observed submission states.
 
 **Supported installation: macOS. Current slicing target: Bambu Lab A1**, with 0.4 or 0.2 mm nozzles and installed compatible PLA/PETG presets. Windows/Linux installation and other printer models are not currently supported by this workflow.
@@ -84,9 +85,22 @@ f360 --document-id YOUR_DOCUMENT_ID params --set plate_thickness '5 mm'
 cad360 --backend fusion --document-id YOUR_DOCUMENT_ID tree
 ```
 
+## Record your equipment
+
+```bash
+b360 equipment set --printer A1 --model 'Bambu Lab A1' --nozzle 0.4 --plate textured \
+  --own-nozzle 0.2 --own-plate smooth --slot 1 'Bambu PLA Basic @BBL A1' '#000000'
+b360 equipment sync    # after Sync in Studio: imports its printer/nozzle preset and filaments
+b360 equipment show
+```
+
+The profile is stored at `~/.config/fusionbridge/equipment.json` (override with `B360_EQUIPMENT` or `b360 --equipment PATH`), outside the repository. Names are checked against installed Studio presets and a mismatched change is not saved. `sync` reads only the selected machine preset, filament list/colors and plate selection from Studio's local configuration, never account data, access codes or device identifiers. It mirrors the printer only after Sync in Studio, and the plate always stays a manual declaration.
+
+With a profile, omitted `--nozzle`, `--plate` and `--filament` default to the mounted setup (the filament only when a single preset is loaded), `cad360 check` uses the mounted printer's build volume, and every job reports `equipment.physical_changes`. The profile is a declaration, not live printer telemetry.
+
 ## Slice for Bambu A1
 
-For an A1 with a 0.4 mm nozzle, PLA and textured PEI, start with:
+For an A1 with a 0.4 mm nozzle, PLA and textured PEI (or your mounted setup), start with:
 
 ```bash
 b360 doctor
@@ -125,7 +139,7 @@ This repository provides **three CLIs, two skills and the legacy Fusion add-in**
 | `cli/cad360` | Default SolidCraft launcher; explicit legacy Fusion routing |
 | `addin/FusionBridge/` | Legacy add-in; executes queued commands on Fusion's main thread |
 | `cli/f360` | Compatible legacy Fusion command-line client |
-| `cli/b360`, `cli/printbridge/` | Installed preset resolution, slicing, project integrity and observed-state records |
+| `cli/b360`, `cli/printbridge/` | Installed preset resolution, equipment profile, slicing, project integrity and observed-state records |
 | `cli/cad_check.py`, `cli/cad_fit.py` | Backend-independent mesh precheck and dimensional fit sheets |
 | `skill/cad360/` | Default SolidCraft workflow and shared intake, FDM and Bambu references |
 | `skill/fusion360/` | Legacy Fusion workflow, helpers and API notes |

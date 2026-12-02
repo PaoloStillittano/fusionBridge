@@ -53,6 +53,7 @@ These rules apply to contributors and coding agents throughout FusionBridge.
 
 - Development, installation, documentation, and automated tests do not authorize a physical print. Start a print only for a specific user-requested part and destination after checking the actual nozzle, material, plate, and device availability.
 - Cloud submission uses the official authenticated Bambu Studio interface. Do not extract credentials or invent an unsupported cloud API.
+- The equipment profile is a user declaration stored outside the repository. `b360 equipment sync` may read only the whitelisted GUI selection (machine preset, filament list/colors, plate selection) from Studio's configuration; never read or output access codes, account data or device identifiers, and never present the profile as live telemetry.
 - Distinguish preparation, opening a project, submission, printing, and completion. `record` stores observations and `status` reads local history; neither is live printer telemetry.
 - After an uncertain Send result, inspect the Device page and existing task before another attempt. Do not bypass duplicate-attempt or integrity guards.
 

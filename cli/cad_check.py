@@ -316,7 +316,8 @@ def main(argv, executable=None):
     parser.add_argument('inputs', nargs='+', help='STL/3MF exports or a SolidCraft .sc design')
     parser.add_argument('--overhang', type=float, default=45.0, help='degrees from vertical (default 45)')
     parser.add_argument('--bed', type=bed_size, default=os.environ.get('CAD360_BED'),
-                        help='build volume XxYxZ mm (or env CAD360_BED); A1: 256x256x256')
+                        help='build volume XxYxZ mm (default: CAD360_BED, else the mounted printer '
+                             'in the b360 equipment profile); A1: 256x256x256')
     parser.add_argument('--mode', choices=['part', 'plate'], default='part',
                         help='part (default): each body dropped to its own base, as Studio imports exports; '
                              'plate: global Z bed and combined bounds as positioned, for preserved layouts')
@@ -324,8 +325,15 @@ def main(argv, executable=None):
     parser.add_argument('--strict', action='store_true', help='exit 1 when geometric checks need review')
     args = parser.parse_args(argv)
     bed = bed_size(args.bed) if isinstance(args.bed, str) else args.bed
+    source = 'option' if bed else None
+    if bed is None:
+        from printbridge import equipment
+        mounted = equipment.defaults(equipment.load())
+        if mounted:
+            bed, source = tuple(mounted['build_volume_mm']), 'equipment profile: %s' % mounted['printer']
     result = check(args.inputs, overhang=args.overhang, bed=bed, mode=args.mode, bed_z=args.bed_z,
                    solidcraft=executable)
+    result['build_volume'] = {'mm': list(bed) if bed else None, 'source': source or 'not checked'}
     if args.strict and not result['validation']['passed']:
         result['ok'] = False
     print(json.dumps(result, ensure_ascii=False, indent=2))

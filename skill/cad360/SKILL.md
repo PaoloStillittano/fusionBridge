@@ -16,11 +16,23 @@ the installed runtime rather than assuming identical behavior.
 
 ## Printer profile
 
-Bambu Lab A1, build volume **256 x 256 x 256 mm** (`cad360 check ... --bed 256x256x256`).
-Design defaults: **0.4 nozzle, PLA, textured PEI plate**. Supported alternatives include
-**0.2 nozzle, PETG, smooth PEI plate** when actually available to the user. These defaults
-do not identify the hardware currently mounted. If you deviate, say why and let the user
-confirm. When and what changes in the design: [FDM guidance](reference/fdm.md#printer-options).
+Read the user's equipment first: `b360 equipment show`. It lists owned printers, nozzles,
+plates and filament presets, and the setup declared as mounted (`mounted_defaults`), with its
+age and source. `cad360 check`, `b360 prepare` and `b360 optimize` use the mounted printer,
+nozzle, plate and single loaded filament when options are omitted, and report every
+`physical_changes` a job would need. Design for the mounted setup unless the part needs another
+owned option; then say why and let the user confirm the physical change.
+
+- When the user says what they mounted or loaded, record it: `b360 equipment set --nozzle 0.2`,
+  `--plate smooth`, `--slot 1 "EXACT PRESET" "#RRGGBB"`, `--own-filament "EXACT PRESET"`.
+  Names must match installed Studio presets; a refused change is not saved.
+- After the user presses Sync in Studio's Prepare panel, `b360 equipment sync` imports its
+  selected printer/nozzle preset and filament list. It is the GUI selection as last saved, not
+  telemetry, and the plate is never imported: ask for it. Freshness warnings mean the mounted
+  setup must be confirmed before a print.
+- Without a profile: Bambu Lab A1, **256 x 256 x 256 mm**, design defaults **0.4 nozzle, PLA,
+  textured PEI**. Alternatives such as 0.2 nozzle, PETG or smooth PEI need the user's hardware.
+  Do not read Studio account data, access codes or device identifiers to fill the profile. When and what changes in the design: [FDM guidance](reference/fdm.md#printer-options).
 Design a part for one setup, and state it in the final summary: nozzle, material, plate, orientation.
 
 ## Working on a part

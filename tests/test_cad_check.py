@@ -85,7 +85,7 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(body['closed'])
         self.assertTrue(any('not closed' in w for w in body['warnings']))
         done = subprocess.run([sys.executable, str(CLI), 'check', str(path), '--strict'],
-                              capture_output=True, text=True, env=dict(os.environ, SOLIDCRAFT_CLI='/absent'))
+                              capture_output=True, text=True, env=dict(os.environ, SOLIDCRAFT_CLI='/absent', B360_EQUIPMENT='/absent'))
         self.assertEqual(done.returncode, 1)
         self.assertFalse(json.loads(done.stdout)['ok'])
 
@@ -156,7 +156,7 @@ class CheckTests(unittest.TestCase):
         design = self.root / 'part.sc'
         design.write_text('synthetic')
         done = subprocess.run([sys.executable, str(CLI), 'check', str(design)], capture_output=True, text=True,
-                              env=dict(os.environ, SOLIDCRAFT_CLI=str(fake)))
+                              env=dict(os.environ, SOLIDCRAFT_CLI=str(fake), B360_EQUIPMENT='/absent'))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads(done.stdout)['bodies'][0]['volume_mm3'], 64)
         refused = subprocess.run([sys.executable, str(CLI), '--backend', 'fusion', 'check', str(design)],

@@ -59,6 +59,8 @@ No administrator privileges or pip installation are needed. The installer does n
 
 Existing Codex skill destinations under `~/.codex/skills/` are retained instead of creating duplicate entries. This preserves existing `fusion360` installations. Fresh Codex installs use `~/.agents/skills/`. Updating an old installation adds `cad360` and its default skill while keeping existing Fusion links; `f360` commands and outputs are unchanged.
 
+`b360 equipment` keeps your equipment profile at `~/.config/fusionbridge/equipment.json` (mode 0600, created only by `b360 equipment set|sync`). Uninstall preserves it; delete it manually if you no longer want it.
+
 An installation receipt at `~/.fusion-bridge/install.json` records managed links for updates and uninstall. It contains local paths and stays outside the repository. It is separate from the add-in's private runtime `connection.json`.
 
 If Fusion's Autodesk user directory is absent, the installer prints **SKIP** for the optional add-in and continues. SolidCraft does not need Autodesk directories. To add legacy support later, open Fusion once and rerun, or supply `--fusion-addins`.

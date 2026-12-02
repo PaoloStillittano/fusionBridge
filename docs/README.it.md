@@ -46,7 +46,9 @@ b360 optimize outputs/plate.stl --out outputs/jobs/plate-01 \
 
 L'esempio crea una piastra **40 × 30 × 4 mm**, con due fori passanti da **3.4 mm** a interasse **24 mm**. Lo spessore è parametrico; le dimensioni dello schizzo sono numeriche. Il processo CLI crea un disegno isolato. Conserva `.sc` per la cronologia modificabile e apri l'immagine prima dello slicing. `cad360 check` controlla mesh chiusa e orientata, gusci sospesi, appoggio sul piatto, sbalzi, ponti e ingombro, su `.sc` o su STL/3MF di qualsiasi CAD; usa la stessa analisi di `f360 fdm`.
 
-Il comando usa il filamento predefinito del preset macchina: per sceglierne un altro, cerca i nomi con `b360 presets filament --search PLA` e passa `--filament 'NOME ESATTO'`. Verifica che ugello, materiale e piatto corrispondano alla tua dotazione reale. Ogni lavoro richiede una cartella nuova.
+Registra una volta la tua dotazione: `b360 equipment set --printer A1 --model 'Bambu Lab A1' --nozzle 0.4 --plate textured --slot 1 'NOME PRESET ESATTO'`, oppure, dopo Sync nel pannello Prepara di Studio, `b360 equipment sync`. Il profilo sta in `~/.config/fusionbridge/equipment.json`, fuori dalla repo. `sync` legge solo stampante/ugello selezionati, filamenti e colori; mai account, codici d'accesso o identificativi del dispositivo. Il piatto resta una tua dichiarazione. Con il profilo, ugello, piatto e filamento omessi seguono la configurazione montata e ogni job elenca in `equipment.physical_changes` gli interventi fisici necessari. Non è telemetria in tempo reale.
+
+Senza profilo, il comando usa il filamento predefinito del preset macchina: per sceglierne un altro, cerca i nomi con `b360 presets filament --search PLA` e passa `--filament 'NOME ESATTO'`. Verifica che ugello, materiale e piatto corrispondano alla tua dotazione reale. Ogni lavoro richiede una cartella nuova.
 
 Usa il percorso `job` da `optimization.json` con `b360 handoff` e apri il file `project` **come progetto** in Bambu Studio. Controlla Preview e seleziona la stampante nell'interfaccia **Print plate** quando vuoi avviare la stampa. Lo stato del collaudo è nella [documentazione di verifica](../VERIFICATION.md).
 

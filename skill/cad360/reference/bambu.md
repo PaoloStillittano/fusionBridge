@@ -33,8 +33,11 @@ Run the CLI through `b360`, which isolates Studio's incidental `result.json` and
 ## Choose the setup for the part
 
 Start from the requested function, finish, load direction, mating surfaces and hardware
-actually available. The default design setup is 0.4 mm / PLA / textured PEI, not an assertion
-about the hardware currently mounted. Use the user's exact filament brand/profile when known.
+actually available: `b360 equipment show` lists owned and mounted equipment, and omitted
+`--nozzle`, `--plate` and `--filament` default to the mounted setup (filament only when a single
+preset is loaded). Each job reports `equipment.physical_changes`; resolve them with the user
+before printing. Without a profile the default design setup is 0.4 mm / PLA / textured PEI, not
+an assertion about the hardware currently mounted. Use the user's exact filament brand/profile when known.
 Other installed compatible PLA/PETG system presets can be chosen by exact name.
 
 Supported `prepare` options:

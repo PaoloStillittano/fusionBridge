@@ -46,6 +46,14 @@ This document separates recorded integration results from behavior that has not 
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
 
+## Equipment profile and Studio GUI import — 2 December 2026
+
+- `b360 equipment sync` imported the local Bambu Studio **02.08.02.61** GUI selection: A1, 0.4 mm nozzle preset and one loaded filament preset with its color. The plate selection was reported for information only and not recorded as mounted. The resulting profile and command output contained no device identifier or access code; validation against installed presets passed.
+- With that profile, `b360 prepare` on the SolidCraft example plate sliced with the mounted nozzle, the declared plate and the loaded filament, and reported no physical changes. Requesting a 0.2 mm nozzle did not inherit the 0.4-specific filament preset and reported both the nozzle change and the unloaded filament.
+- An unknown filament preset name was refused without changing the saved profile.
+- Studio's own log files are encrypted; no printer telemetry was read. Live AMS or nozzle state would require the printer's MQTT channel and its credentials, which this project does not use.
+- Synthetic tests cover profile round-trip and permissions, refused changes, preset validation, explicit-versus-mounted defaults, physical-change reports, freshness warnings, whitelisted Studio import and the mounted build volume in `cad360 check`. `python3 scripts/check.py` passed 109 tests with its static and clean-copy installer checks.
+
 ## Backend-independent mesh precheck — 2 December 2026
 
 - `cad360 check` was run against SolidCraft **0.30.1** on the example plate (`.sc` exported to a temporary 3MF, and its STL), a revolved bowl design (`.sc` and 3MF) and a sliced Bambu project 3MF with component references. Each reported one closed, consistently oriented shell and no warnings with a 256 mm build volume. The plate measured 4727.6 mm³ against 4727.4 mm³ analytically; the difference is hole tessellation.

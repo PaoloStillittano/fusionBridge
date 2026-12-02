@@ -8,17 +8,75 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from printbridge import equipment as eq
 from printbridge.jobs import handoff, prepare, record, status
-from printbridge.optimize import optimize
+from printbridge.optimize import native_project, optimize
 from printbridge.presets import PLATES, PURPOSES, Presets
 from printbridge.project import compare_projects
 from printbridge.studio import doctor, inspect_project, locate
 from printbridge.toolpaths import inspect_toolpaths
 
 
+def slot(values):
+    if len(values) not in (2, 3) or not values[0].isdigit():
+        raise ValueError('--slot expects N PRESET [#RRGGBB]')
+    return int(values[0]), values[1], values[2] if len(values) == 3 else None
+
+
+def build_volume(text):
+    values = [float(v) for v in text.lower().split('x')]
+    if len(values) != 3:
+        raise ValueError('--build-volume expects XxYxZ in mm')
+    return values
+
+
+def equipment_command(args):
+    path = args.equipment
+    data = eq.load(path)
+    seen = None
+    if args.action == 'sync':
+        data, seen = eq.sync_from_studio(data, args.printer, args.studio_conf)
+    elif args.action == 'set':
+        filaments = []
+        for values in args.own_filament:
+            if len(values) not in (1, 2):
+                raise ValueError('--own-filament expects PRESET [#RRGGBB]')
+            filaments.append((values[0], values[1] if len(values) == 2 else None))
+        data = eq.update(data, printer=args.printer, model=args.model,
+                         volume=build_volume(args.build_volume) if args.build_volume else None,
+                         nozzle=args.nozzle, plate=args.plate, slots=[slot(v) for v in args.slot],
+                         clear_slots=args.clear_slots, add_nozzles=args.own_nozzle,
+                         hardened=args.own_hardened_nozzle, add_plates=args.own_plate, add_filaments=filaments,
+                         remove_nozzles=args.remove_nozzle, remove_plates=args.remove_plate,
+                         remove_filaments=args.remove_filament)
+    if data is None:
+        return {'ok': True, 'profile': str(eq.profile_path(path)), 'equipment': None,
+                'note': 'No profile yet: b360 equipment set --printer A1 --model "Bambu Lab A1" --nozzle 0.4 '
+                        '--plate textured --slot 1 "EXACT FILAMENT PRESET", or b360 equipment sync'}
+    try:
+        validation = eq.validate(data, eq.catalog_for(args.app))
+    except (ValueError, OSError) as error:
+        validation = {'ok': None, 'issues': [], 'notes': ['Studio presets unavailable: %s' % error]}
+    if args.action in ('set', 'sync'):
+        if validation['ok'] is False:
+            return {'ok': False, 'error': 'Profile not saved: names do not match installed Studio presets',
+                    'validation': validation}
+        eq.save(data, path)
+    result = {'ok': validation['ok'] is not False, 'profile': str(eq.profile_path(path)), 'equipment': data,
+              'mounted_defaults': eq.defaults(data), 'freshness': eq.freshness(data, args.studio_conf),
+              'validation': validation}
+    if seen is not None:
+        result['studio'] = seen
+        result['note'] = ('Imported the Studio GUI selection; it matches the printer only after Sync in Studio. '
+                          'The plate is not reported by the printer: confirm it with --plate.')
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app', help='Bambu Studio .app or executable (default: installed macOS app)')
+    parser.add_argument('--equipment', metavar='PATH',
+                        help='equipment profile (default: B360_EQUIPMENT or ~/.config/fusionbridge/equipment.json)')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('doctor', help='check installed Studio and CLI; does not log in or contact a printer')
     s = sub.add_parser('presets', help='list complete, installed system preset choices')
@@ -30,21 +88,40 @@ def main(argv=None):
     for s in (prep, auto):
         s.add_argument('inputs', nargs='*')
         s.add_argument('--out', required=True)
-        s.add_argument('--nozzle', choices=list(PURPOSES))
+        s.add_argument('--nozzle', choices=list(PURPOSES), help='default: mounted nozzle, else 0.4')
         s.add_argument('--purpose', choices=['balanced', 'strength', 'detail', 'draft'])
         s.add_argument('--filament', help='exact installed filament preset name')
         s.add_argument('--process', help='exact installed process preset name')
-        s.add_argument('--plate', choices=list(PLATES))
+        s.add_argument('--plate', choices=list(PLATES), help='default: mounted plate, else textured')
         s.add_argument('--supports', choices=['auto', 'tree', 'none'])
         s.add_argument('--orientation', choices=['preserve', 'auto'], default='preserve')
         s.add_argument('--set-process', nargs=2, action='append', default=[], metavar=('KEY', 'VALUE'))
         s.add_argument('--timeout', type=float, default=600)
-    prep.set_defaults(nozzle='0.4', purpose='balanced', plate='textured', supports='auto')
+    prep.set_defaults(purpose='balanced', supports='auto')
     prep.add_argument('--kit', help='JSON manifest selecting named objects from a native one-plate 3MF')
     prep.add_argument('--layout', choices=['auto', 'preserve'], default='auto',
                       help='auto-arrange inputs or keep positions in a native 3MF; kits always preserve layout')
     auto.add_argument('--parts', help='JSON print intent per input file or Studio object name')
     auto.add_argument('--regions', help='JSON toolpath checks required for the selected project')
+    s = sub.add_parser('equipment', help='owned and mounted printer equipment; a local profile, not telemetry')
+    s.add_argument('action', choices=['show', 'set', 'validate', 'sync'],
+                   help='sync imports the Bambu Studio GUI selection (printer/nozzle preset and filaments)')
+    s.add_argument('--printer', help='profile name of the printer, e.g. A1')
+    s.add_argument('--model', help='printer model for a new entry, e.g. "Bambu Lab A1"')
+    s.add_argument('--build-volume', metavar='XxYxZ', help='mm; known for A1 and A1 mini')
+    s.add_argument('--nozzle', help='mount this nozzle diameter (mm)')
+    s.add_argument('--plate', choices=list(PLATES), help='mount this plate')
+    s.add_argument('--slot', nargs='+', action='append', default=[], metavar='N PRESET [#RRGGBB]',
+                   help='load an exact filament preset in a slot; repeatable')
+    s.add_argument('--clear-slots', action='store_true', help='unload every slot before --slot')
+    s.add_argument('--own-nozzle', action='append', default=[], metavar='MM')
+    s.add_argument('--own-hardened-nozzle', action='append', default=[], metavar='MM')
+    s.add_argument('--own-plate', action='append', default=[], choices=list(PLATES))
+    s.add_argument('--own-filament', nargs='+', action='append', default=[], metavar='PRESET [#RRGGBB]')
+    s.add_argument('--remove-nozzle', action='append', default=[], metavar='MM')
+    s.add_argument('--remove-plate', action='append', default=[], choices=list(PLATES))
+    s.add_argument('--remove-filament', action='append', default=[], metavar='PRESET')
+    s.add_argument('--studio-conf', help='BambuStudio.conf to read for sync (default: the macOS user file)')
     s = sub.add_parser('inspect', help='read settings, sliced plates and estimates from a 3MF')
     s.add_argument('project')
     s.add_argument('--compare', metavar='REFERENCE', help='compare effective settings against a reference 3MF')
@@ -82,20 +159,33 @@ def main(argv=None):
             result = status(args.job)
         elif args.command == 'record':
             result = record(args.job, args.state, args.printer, args.evidence, args.task_id)
+        elif args.command == 'equipment':
+            result = equipment_command(args)
         elif args.command == 'optimize':
+            profile = eq.load(args.equipment)
+            files = [Path(item).expanduser().resolve() for item in args.inputs]
+            native = bool(files) and all(f.is_file() for f in files) and native_project(files) is not None
+            chosen, notes = ({'nozzle': args.nozzle, 'plate': args.plate, 'filament': args.filament}, [])
+            if not native:  # an existing Studio project keeps its own setup
+                chosen, notes = eq.apply_defaults(profile, args.nozzle, args.plate, args.filament)
             result = optimize(args.inputs, args.out, parts=args.parts, regions=args.regions, app=args.app,
-                              nozzle=args.nozzle, purpose=args.purpose, filament=args.filament, process=args.process,
-                              plate=args.plate, supports=args.supports, orientation=args.orientation,
-                              overrides=dict(args.set_process), timeout=args.timeout)
+                              nozzle=chosen['nozzle'], purpose=args.purpose, filament=chosen['filament'],
+                              process=args.process, plate=chosen['plate'], supports=args.supports,
+                              orientation=args.orientation, overrides=dict(args.set_process), timeout=args.timeout)
+            selection = json.loads((Path(result['job']) / 'job.json').read_text()).get('selection')
+            result['equipment'] = eq.report(profile, selection, notes, path=args.equipment)
         else:
-            result = prepare(args.inputs, args.out, app=args.app, nozzle=args.nozzle,
-                             purpose=args.purpose, filament=args.filament, process=args.process,
-                             plate=args.plate, supports=args.supports, orientation=args.orientation,
-                             overrides=dict(args.set_process), timeout=args.timeout,
+            profile = eq.load(args.equipment)
+            chosen, notes = eq.apply_defaults(profile, args.nozzle, args.plate, args.filament)
+            result = prepare(args.inputs, args.out, app=args.app, nozzle=chosen['nozzle'] or '0.4',
+                             purpose=args.purpose, filament=chosen['filament'], process=args.process,
+                             plate=chosen['plate'] or 'textured', supports=args.supports,
+                             orientation=args.orientation, overrides=dict(args.set_process), timeout=args.timeout,
                              arrange=args.layout == 'auto', kit=args.kit)
             result = {'ok': True, 'job': str(Path(args.out).expanduser().resolve()), 'status': result['status'],
                       'selection': result['selection'], 'project': result['project'],
-                      'cloud_state': result['cloud_state'], **({'kit': result['kit']} if 'kit' in result else {})}
+                      'cloud_state': result['cloud_state'], **({'kit': result['kit']} if 'kit' in result else {}),
+                      'equipment': eq.report(profile, result['selection'], notes, path=args.equipment)}
     except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile, ET.ParseError,
             subprocess.SubprocessError) as error:
         result = {'ok': False, 'error': str(error)}
