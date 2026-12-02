@@ -6,7 +6,7 @@ These rules apply to contributors and coding agents throughout FusionBridge.
 
 | Filone | Branch | Fase | Agg. |
 | --- | --- | --- | --- |
-| [Backend CAD](docs/cad-backends/FILONE.md) | main | test | 2026-11-25 |
+| [Backend CAD](docs/cad-backends/FILONE.md) | main | test | 2026-12-02 |
 
 ## Communication and scope
 
