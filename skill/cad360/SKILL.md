@@ -1,0 +1,80 @@
+---
+name: cad360
+description: Create, inspect, revise and export CAD parts with SolidCraft, the default CAD backend, and prepare Bambu Studio jobs. Use for CAD and model-to-print requests without an explicit Autodesk Fusion requirement; use the fusion360 skill for legacy Fusion designs or f360 commands.
+---
+
+# CAD modeling with SolidCraft
+
+Use `cad360` for new work. It launches the installed native SolidCraft CLI; it preserves
+native commands, JSON output and MCP stdio. Fusion remains available through `f360` and
+`cad360 --backend fusion`; its scripts, helpers and document formats remain specific to Fusion.
+
+If the command is missing from PATH, resolve this skill's symlink and invoke
+`python3 <checkout>/cli/cad360`. Run `cad360 doctor` to locate SolidCraft and check its version.
+The integration was exercised with SolidCraft 0.30.1; discover newer command contracts from
+the installed runtime rather than assuming identical behavior.
+
+## Working on a part
+
+- Keep private designs, scripts, images and exports under the user's chosen directory,
+  or ignored `outputs/` inside this public repository.
+- Prefer an isolated, file-bound session: `cad360 run build.json --save design.sc --out part.3mf`.
+  To edit an existing design use its explicit absolute path with `--in`, saving a reviewed
+  result. Do not replace it with the app's currently active document.
+- Scripts are JSON command lists. `cad360 exec engine.describe '{"command":"solid.extrude"}'`
+  describes a command without changing a design; `exec` alone starts a fresh CLI session.
+- `cad360 eval design.sc` reads geometry, parameters, timeline errors and sketch degrees of
+  freedom. Check body count, closure, dimensions and volume against the requested part.
+  The native volume measurement can be approximate; the reported precision is not geometric proof.
+- Obtain and open an image after each meaningful modeling stage:
+  `cad360 snapshot design.sc --out view.png --view iso`. Use top/front/bottom when holes,
+  cavities or bed-facing details need checking. A successful command alone is insufficient.
+- Before delivery, change the driving parameters through their intended range and back,
+  then save/reopen the native design. A sketch that still has degrees of freedom can move
+  unexpectedly: constrain it before relying on changes to its dimensions or placements.
+- Export STL/3MF for slicing and STEP when needed. Check that files are nonempty and that
+  expected bodies are present. Keep `.sc` for editable history; changing a file extension
+  does not convert a native design to an interchange format.
+- For assemblies, record dimension references and provisional measurements in a fit sheet.
+  Run `cad360 fit <sheet.json>`, with `--design <design.sc>` for envelopes tied to a named body
+  and `--baseline <sheet.json>` to check previously frozen interfaces. See the
+  [kit and fit guide](../../docs/kit-and-fit.md).
+
+The [small plate example](../../examples/plate.json) demonstrates the command format;
+only its extrusion thickness is a named parameter. For dimensions, clearances and supports,
+read the [shared FDM guidance](../fusion360/reference/fdm.md).
+
+## Persistent sessions and live modeling
+
+For several dependent operations, the native MCP server is available through
+`cad360 mcp --headless --in /path/to/design.sc --allow-path /path/to/work`.
+This is an stdio server for a compatible client, not a one-shot shell modeling command.
+Use its `skill_reference` tool for SolidCraft's installed modeling/checking instructions.
+Use `describe_command` for uncertain contracts and `batch` for a stage, inspecting
+`failed`, `applied` and `rolled_back` after errors. This project does not configure MCP clients.
+
+Connect to the desktop app only when live modeling is wanted. Inspect the open design before
+changing it, preserve unrelated work and follow the native control-channel documentation.
+Do not run native `mcp setup` as a side effect of modeling. A timeout/disconnection can leave
+an uncertain result: inspect the session or saved design before repeating modifications.
+
+## Slicing and legacy routing
+
+For slicing, preparation, submission or monitoring read the
+[shared Bambu workflow](../fusion360/reference/bambu.md). `b360` accepts SolidCraft STL/3MF
+exports and currently targets A1. Selecting SolidCraft does not extend printer support.
+When finishing CAD intended for Bambu printing, complete the print preparation in the same
+task with `b360 optimize <exports...> --out <new-directory>`. Use the known printer setup and
+derive a `--parts` file from the parts' intended roles when those roles are already known.
+Record any critical support or first-layer requirements with `--regions`, run the optimizer,
+and deliver the selected `project` and estimates from `optimization.json`. Check Preview in
+Studio when available. See the [automatic preparation guide](../../docs/kit-and-fit.md).
+Job integrity, GUI review, observed-state records and authorization for a specific print
+continue to apply. Preparation does not send or start a print.
+For a kit on a verified layout, use `b360 prepare --kit <kit.json>`. Check a Studio-saved
+copy with `b360 handoff <job> --reopened <copy.3mf>` and verify support or brim in critical
+regions with `b360 inspect <project.3mf> --regions <checks.json>`.
+
+When the user explicitly chooses Fusion or needs an existing Fusion workflow, use the
+[legacy Fusion skill](../fusion360/SKILL.md). Do not translate native scripts or silently
+switch CAD backends when the selected application is unavailable.

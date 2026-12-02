@@ -2,6 +2,12 @@
 
 These rules apply to contributors and coding agents throughout FusionBridge.
 
+## Filoni
+
+| Filone | Branch | Fase | Agg. |
+| --- | --- | --- | --- |
+| [Backend CAD](docs/cad-backends/FILONE.md) | main | test | 2026-11-25 |
+
 ## Communication and scope
 
 - Lead with the conclusion, then the reason. Be concise without omitting causes, trade-offs or limitations.
@@ -19,12 +25,14 @@ These rules apply to contributors and coding agents throughout FusionBridge.
 - Do not copy Bambu Studio login data, network plugins, proprietary preset bundles, or Autodesk installations into this repository. Resolve installed presets locally.
 - Do not expose secret values in terminal output, issue reports, review comments, screenshots, or documentation. Redact evidence before sharing it.
 - `.gitignore` is a first barrier, not proof of privacy: it does not protect files already tracked. Before an authorized commit, inspect `git status --short`, `git diff`, `git diff --cached --stat`, and `git diff --cached`; review every staged file, including new and binary files.
+- Run `python3 scripts/check_privacy.py --staged` before authorized commits and audit the committed snapshot/history before publication. Automated checks supplement human review; never use real leaked values as test fixtures.
 - If a credential is discovered in a tracked file, stop publication and report its location without printing the value. Removing the current line does not remove Git history; credential rotation and any history rewrite require a separately agreed response.
 - Never silently force-add ignored files or weaken privacy exclusions. Deliberately public, synthetic binary fixtures require explicit review.
 
 ## Architecture and compatibility
 
-- FusionBridge is a Fusion add-in, two Python CLIs, and an agent skill. It does not currently implement an MCP server or an independent autonomous agent.
+- SolidCraft is the default CAD backend through `cad360`; Autodesk Fusion is a legacy compatibility backend through unchanged `f360` or `cad360 --backend fusion`. Preserve existing Fusion commands, output, document guards and installer destinations.
+- The project provides the CAD launcher, legacy Fusion add-in/client, `b360`, and two agent skills. SolidCraft supplies its own CLI/MCP server; the launcher forwards it without implementing another MCP server, configuring clients, or running an autonomous agent.
 - Runtime Python code uses the standard library outside Fusion. Fusion API imports belong in the add-in, not in the local CLI or installer.
 - The supported installation workflow is macOS. The current `b360` slicing target is Bambu Lab A1; do not claim other printers or platforms are supported without implementation and verification.
 - Keep installation reversible. Do not overwrite existing files or unrelated symlinks, change shell configuration automatically, install external applications silently, or request administrator privileges for a normal user installation.
@@ -33,12 +41,12 @@ These rules apply to contributors and coding agents throughout FusionBridge.
 
 ## CAD and print invariants
 
-- Bind operations on existing designs to `document_id`. Do not redirect edits to whichever document happens to become active.
-- Helpers use millimeters; raw Fusion API lengths use centimeters and angles use radians. Public parameter values use their declared unit; retain explicit internal values separately.
+- Bind SolidCraft file workflows to the explicit input design and prefer isolated sessions. Bind existing Fusion operations to `document_id`. Do not redirect edits to whichever document happens to become active or silently fall back to a different CAD backend.
+- Fusion helpers use millimeters; raw Fusion API lengths use centimeters and angles use radians. Public Fusion parameter values use their declared unit; retain explicit internal values separately. SolidCraft command contracts and native formats remain distinct; do not imply script or document interchangeability.
 - Preserve BRep and mesh handling in inspection and STL/3MF exports. Never silently omit unsupported visible geometry. Successful exports must produce nonempty files.
 - `fdm --mode plate` evaluates the shared global Z=0 bed and combined bounds. `part` evaluates individual bodies relative to their bases; it cannot prove a complete plate fits.
 - A successful command, watertight mesh, or sliced file does not prove visual fidelity, printability, load capacity, or an optimal preset. Report checks and remaining limits accurately.
-- Rollback only covers supported appended timeline operations. A timed-out job may still be running: inspect before retrying.
+- FusionBridge rollback only covers supported appended timeline operations. SolidCraft batch rollback must be checked from the actual result. A timed-out job may still be running: inspect before retrying.
 - Preserve full local preset resolution, isolated slicer data, input/project integrity checks, unique job directories, and serialized submission records.
 
 ## Physical printing and cloud state
@@ -51,6 +59,7 @@ These rules apply to contributors and coding agents throughout FusionBridge.
 ## Validation and documentation
 
 - Run `python3 -m unittest discover -s tests -v` for behavioral changes. Add meaningful regression coverage for changed behavior, especially installation ownership, units, mesh export, and job integrity.
+- Run `python3 scripts/check.py` for the combined unit, syntax, local-link, skill-metadata and clean-copy installer checks. CI uses the same command; no remote run is proven until observed on GitHub.
 - Test installation in temporary directories. Never use a real account, user's active design, or printer as an automated test fixture.
 - Live Fusion/slicer checks are separate integration checks. Report exact versions and what was observed; never label an unexecuted integration check as passed.
 - Keep README, installation instructions, CLI help, and skill references consistent when commands or supported workflows change.

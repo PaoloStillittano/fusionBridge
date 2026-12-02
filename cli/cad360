@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""CAD entry point: SolidCraft by default, Autodesk Fusion as an explicit legacy backend.
+
+cad360 doctor
+cad360 run script.json --save design.sc --out part.3mf
+cad360 eval design.sc
+cad360 fit dimensions.json --baseline dimensions-reviewed.json
+cad360 snapshot design.sc --out view.png --view iso
+cad360 mcp --headless --allow-path /path/to/designs
+cad360 --backend fusion --document-id ID tree
+
+Backend options precede the native command. Native arguments, output, exit status and
+MCP stdio are passed through; scripts and document formats remain backend-specific.
+The project does not implement a second MCP server or configure AI clients.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+def solidcraft_executable(selected=None):
+    explicit = selected or os.environ.get('SOLIDCRAFT_CLI')
+    if explicit:
+        candidates = [Path(explicit).expanduser()]
+    else:
+        found = shutil.which('solidcraft-cli')
+        candidates = ([Path(found)] if found else []) + [
+            Path('/Applications/SolidCraft.app'), Path.home() / 'Applications/SolidCraft.app']
+    for candidate in candidates:
+        path = candidate / 'Contents/MacOS/solidcraft-cli' if candidate.suffix == '.app' else candidate
+        if path.is_file() and os.access(path, os.X_OK) and path.resolve() != Path(__file__).resolve():
+            return path.resolve()
+    if explicit:
+        raise ValueError('Selected SolidCraft CLI is missing or not executable; check --solidcraft / SOLIDCRAFT_CLI')
+    raise ValueError('SolidCraft CLI not found. Install SolidCraft separately or use --solidcraft PATH. '
+                     'For an existing Fusion design, select --backend fusion explicitly.')
+
+
+def options(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--backend', choices=('solidcraft', 'fusion'), default='solidcraft',
+                        help='CAD backend (default: solidcraft; fusion is legacy)')
+    parser.add_argument('--solidcraft', metavar='PATH', help='SolidCraft .app or native CLI executable')
+    # Stop at the first native argument. In particular, run --help and Fusion global
+    # flags must reach the selected backend unchanged.
+    end = 0
+    while end < len(argv):
+        value = argv[end]
+        if value in ('-h', '--help'):
+            parser.print_help()
+            return None, []
+        if value in ('--backend', '--solidcraft'):
+            end += 2
+        elif value.startswith(('--backend=', '--solidcraft=')):
+            end += 1
+        else:
+            break
+    args = parser.parse_args(argv[:end])
+    native = argv[end:]
+    if native[:1] == ['--']:
+        native = native[1:]
+    if not native:
+        parser.print_help()
+    return args, native
+
+
+def main(argv=None):
+    args, native = options(list(sys.argv[1:] if argv is None else argv))
+    if args is None or not native:
+        return 0
+    try:
+        if native[0] == 'fit' and args.backend == 'solidcraft':
+            from cad_fit import main as fit_main
+            return fit_main(native[1:], lambda: solidcraft_executable(args.solidcraft))
+        if args.backend == 'fusion':
+            if args.solidcraft:
+                raise ValueError('--solidcraft applies only to the solidcraft backend')
+            legacy = Path(__file__).resolve().with_name('f360')
+            if not legacy.is_file():
+                raise ValueError('Legacy f360 client is missing from this checkout')
+            command = [sys.executable, str(legacy)] + (['ping'] if native == ['doctor'] else native)
+        else:
+            executable = solidcraft_executable(args.solidcraft)
+            if native == ['doctor']:
+                checked = subprocess.run([str(executable), '--version'], capture_output=True,
+                                         text=True, timeout=15)
+                print(json.dumps({'ok': checked.returncode == 0, 'backend': 'solidcraft',
+                                  'executable': str(executable), 'version': checked.stdout.strip(),
+                                  'scope': 'CLI availability; no GUI, design or printer connection verified'}, indent=2))
+                return 0 if checked.returncode == 0 else 1
+            command = [str(executable)] + native
+        # Replace the launcher: native signals, streaming output and MCP stdin/stdout
+        # retain their original behavior. No shell, automatic fallback or setup command.
+        os.execv(command[0], command)
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+        print(json.dumps({'ok': False, 'backend': args.backend, 'error': str(error)}), file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

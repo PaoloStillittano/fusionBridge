@@ -10,6 +10,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
+from .presets import PROCESS_KEYS
+from .project import PROFILE_KEYS, gcode_bed_settings, project_config, read_model_settings
+
 
 def locate(app=None):
     selected = app or os.environ.get('BAMBU_STUDIO_APP') or '/Applications/BambuStudio.app'
@@ -63,6 +66,8 @@ def inspect_project(path):
         if bad:
             raise ValueError('Corrupt 3MF member: %s' % bad)
         names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError('3MF contains duplicate members')
         gcodes = [n for n in names if re.fullmatch(r'Metadata/plate_\d+\.gcode', n)]
         models = [n for n in names if n.lower().endswith('.model')]
         units = []
@@ -96,21 +101,19 @@ def inspect_project(path):
                             key, value = item.split(':', 1)
                             stats[key.strip()] = value.strip()
             index = re.search(r'plate_(\d+)', name).group(1)
-            plates.append({'gcode': name, 'bytes': archive.getinfo(name).file_size,
+            plates.append({'index': index, 'gcode': name, 'bytes': archive.getinfo(name).file_size,
+                           'gcode_bed': gcode_bed_settings(archive, name),
                            'statistics': stats, **slice_metadata.get(index, {})})
-        config = {}
-        if 'Metadata/project_settings.config' in names:
-            config = json.loads(archive.read('Metadata/project_settings.config'))
-        chosen = {k: config[k] for k in ('printer_settings_id', 'printer_model', 'nozzle_diameter',
-                  'print_settings_id', 'filament_settings_id', 'filament_type', 'curr_bed_type',
-                  'layer_height', 'wall_loops', 'sparse_infill_density', 'enable_support',
-                  'support_type') if k in config}
+        config = project_config(archive)
+        chosen = {k: config[k] for k in sorted((PROFILE_KEYS | PROCESS_KEYS) & config.keys())}
+        objects, plate_settings = read_model_settings(archive, config)
     return {'ok': True, 'path': str(path), 'sha256': sha256(path), 'units': units,
             'sliced': bool(plates), 'plate_count': len(plates), 'plates': plates,
-            'settings': chosen, 'zip_integrity': 'passed'}
+            'settings': chosen, 'objects': objects, 'plate_settings': plate_settings,
+            'zip_integrity': 'passed'}
 
 
-def run_slice(info, files, work, configs, plate, orientation, timeout):
+def run_slice(info, files, work, configs, plate, orientation, timeout, arrange=True):
     work = Path(work)
     for kind in ('machine', 'process', 'filament'):
         (work / (kind + '.json')).write_text(json.dumps(configs[kind], ensure_ascii=False, indent=2))
@@ -120,7 +123,8 @@ def run_slice(info, files, work, configs, plate, orientation, timeout):
     command = [info['binary'], '--datadir', str(data), '--load-settings',
                str(work / 'machine.json') + ';' + str(work / 'process.json'),
                '--load-filaments', str(work / 'filament.json'), '--curr-bed-type', plate,
-               '--check-preset', '--arrange', '1', '--orient', '1' if orientation == 'auto' else '0',
+               '--check-preset', '--arrange', '1' if arrange else '0',
+               '--orient', '1' if orientation == 'auto' else '0',
                '--slice', '0', '--export-3mf', 'project.3mf',
                '--outputdir', str(work), '--debug', '2'] + [str(f) for f in files]
     (work / 'command.json').write_text(json.dumps(command, ensure_ascii=False, indent=2))

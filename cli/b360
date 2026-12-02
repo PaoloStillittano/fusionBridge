@@ -9,8 +9,11 @@ import zipfile
 from pathlib import Path
 
 from printbridge.jobs import handoff, prepare, record, status
+from printbridge.optimize import optimize
 from printbridge.presets import PLATES, PURPOSES, Presets
+from printbridge.project import compare_projects
 from printbridge.studio import doctor, inspect_project, locate
+from printbridge.toolpaths import inspect_toolpaths
 
 
 def main(argv=None):
@@ -22,22 +25,33 @@ def main(argv=None):
     s.add_argument('kind', choices=['machine', 'process', 'filament'])
     s.add_argument('--search', default='')
     s.add_argument('--compatible', help='exact printer preset name')
-    s = sub.add_parser('prepare', help='slice STL/3MF into a new, isolated job bundle')
-    s.add_argument('inputs', nargs='+')
-    s.add_argument('--out', required=True)
-    s.add_argument('--nozzle', choices=list(PURPOSES), default='0.4')
-    s.add_argument('--purpose', choices=['balanced', 'strength', 'detail', 'draft'], default='balanced')
-    s.add_argument('--filament', help='exact installed filament preset name; default: machine default')
-    s.add_argument('--process', help='exact installed process preset name')
-    s.add_argument('--plate', choices=list(PLATES), default='textured')
-    s.add_argument('--supports', choices=['auto', 'tree', 'none'], default='auto')
-    s.add_argument('--orientation', choices=['preserve', 'auto'], default='preserve')
-    s.add_argument('--set-process', nargs=2, action='append', default=[], metavar=('KEY', 'VALUE'))
-    s.add_argument('--timeout', type=float, default=600)
+    prep = sub.add_parser('prepare', help='slice STL/3MF into a new, isolated job bundle')
+    auto = sub.add_parser('optimize', help='slice and validate a per-object print setup from finished CAD exports')
+    for s in (prep, auto):
+        s.add_argument('inputs', nargs='*')
+        s.add_argument('--out', required=True)
+        s.add_argument('--nozzle', choices=list(PURPOSES))
+        s.add_argument('--purpose', choices=['balanced', 'strength', 'detail', 'draft'])
+        s.add_argument('--filament', help='exact installed filament preset name')
+        s.add_argument('--process', help='exact installed process preset name')
+        s.add_argument('--plate', choices=list(PLATES))
+        s.add_argument('--supports', choices=['auto', 'tree', 'none'])
+        s.add_argument('--orientation', choices=['preserve', 'auto'], default='preserve')
+        s.add_argument('--set-process', nargs=2, action='append', default=[], metavar=('KEY', 'VALUE'))
+        s.add_argument('--timeout', type=float, default=600)
+    prep.set_defaults(nozzle='0.4', purpose='balanced', plate='textured', supports='auto')
+    prep.add_argument('--kit', help='JSON manifest selecting named objects from a native one-plate 3MF')
+    prep.add_argument('--layout', choices=['auto', 'preserve'], default='auto',
+                      help='auto-arrange inputs or keep positions in a native 3MF; kits always preserve layout')
+    auto.add_argument('--parts', help='JSON print intent per input file or Studio object name')
+    auto.add_argument('--regions', help='JSON toolpath checks required for the selected project')
     s = sub.add_parser('inspect', help='read settings, sliced plates and estimates from a 3MF')
     s.add_argument('project')
+    s.add_argument('--compare', metavar='REFERENCE', help='compare effective settings against a reference 3MF')
+    s.add_argument('--regions', help='check annotated extrusion paths against JSON-defined regions')
     s = sub.add_parser('handoff', help='verify hashes and describe cloud GUI submission; never prints')
     s.add_argument('job')
+    s.add_argument('--reopened', help='check a copy saved by Studio against the prepared project')
     s = sub.add_parser('status', help='read recorded cloud observations, not live telemetry')
     s.add_argument('job')
     s = sub.add_parser('record', help='record an observed cloud state; never contacts the printer')
@@ -56,21 +70,33 @@ def main(argv=None):
                 args.kind, args.search, args.compatible)}
         elif args.command == 'inspect':
             result = inspect_project(args.project)
+            if args.compare:
+                comparison = compare_projects(inspect_project(args.compare), result)
+                result.update(ok=comparison['ok'], round_trip=comparison)
+            if args.regions:
+                regions = inspect_toolpaths(args.project, args.regions)
+                result.update(ok=result['ok'] and regions['ok'], toolpaths=regions)
         elif args.command == 'handoff':
-            result = handoff(args.job)
+            result = handoff(args.job, reopened=args.reopened)
         elif args.command == 'status':
             result = status(args.job)
         elif args.command == 'record':
             result = record(args.job, args.state, args.printer, args.evidence, args.task_id)
+        elif args.command == 'optimize':
+            result = optimize(args.inputs, args.out, parts=args.parts, regions=args.regions, app=args.app,
+                              nozzle=args.nozzle, purpose=args.purpose, filament=args.filament, process=args.process,
+                              plate=args.plate, supports=args.supports, orientation=args.orientation,
+                              overrides=dict(args.set_process), timeout=args.timeout)
         else:
             result = prepare(args.inputs, args.out, app=args.app, nozzle=args.nozzle,
                              purpose=args.purpose, filament=args.filament, process=args.process,
                              plate=args.plate, supports=args.supports, orientation=args.orientation,
-                             overrides=dict(args.set_process), timeout=args.timeout)
+                             overrides=dict(args.set_process), timeout=args.timeout,
+                             arrange=args.layout == 'auto', kit=args.kit)
             result = {'ok': True, 'job': str(Path(args.out).expanduser().resolve()), 'status': result['status'],
                       'selection': result['selection'], 'project': result['project'],
-                      'cloud_state': result['cloud_state']}
-    except (ValueError, OSError, KeyError, zipfile.BadZipFile, ET.ParseError,
+                      'cloud_state': result['cloud_state'], **({'kit': result['kit']} if 'kit' in result else {})}
+    except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile, ET.ParseError,
             subprocess.SubprocessError) as error:
         result = {'ok': False, 'error': str(error)}
     print(json.dumps(result, indent=2, ensure_ascii=False))

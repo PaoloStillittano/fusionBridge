@@ -2,6 +2,50 @@
 
 This document separates recorded integration results from behavior that has not been verified. Local evidence, CAD files, logs and sliced jobs are private test artifacts and are not distributed in the public repository.
 
+## SolidCraft default and Fusion compatibility — 8 November 2026
+
+- SolidCraft **0.30.1** is the default CAD integration through `cad360`. Fusion remains
+  the explicit legacy backend; the original `f360` client and add-in implementation are unchanged.
+- **77 automated tests passed**, including native argument/exit forwarding, MCP stdio,
+  explicit backend/document-guard routing, installer upgrades from legacy links/receipts,
+  conflict preservation and uninstall. Combined static checks and clean-copy installation
+  passed; both skills passed the skill validator.
+- The installed `cad360` launcher was exercised with SolidCraft 0.30.1: doctor, the supplied
+  plate script, native save, inspection, 3MF/STEP export, screenshot and native MCP
+  initialization/measurement passed. Live legacy `ping` and rejection of a mismatched
+  `document_id` passed through `cad360 --backend fusion` using Fusion 2705.1.30.
+- Live comparison with Fusion **2705.1.30** covered three synthetic single-body parts:
+  a two-hole plate, an open shell and a block with vertical edge fillets. Twelve parameter
+  states per CAD, native save/reopen/edit, and STL/3MF/STEP exports succeeded.
+- SolidCraft native volume checks agreed with analytic values within **0.000426%**.
+  Importing both sets of STEP exports into Fusion and intersecting temporary BRep bodies
+  detected no volumetric differences at the kernel's numerical tolerance in these cases.
+- One deliberately impossible fillet after a parameter edit was tested. SolidCraft's
+  native MCP batch restored the previous parameter and geometry. FusionBridge `exec`
+  preserved the preceding parameter edit after failure, consistent with its documented
+  limited rollback. This compares those integration paths, not general CAD undo capabilities.
+- Bambu Studio **02.08.02.61** successfully sliced all six exported 3MF files with the same
+  A1/PLA 0.4 setup. Handoff integrity checks passed; timelapse warnings were retained.
+  No project was submitted and no physical print was started.
+- These checks do not establish reliability for assemblies, lofts/sweeps, topology changes,
+  crash recovery, complex sketches or prolonged desktop GUI use. Screenshots in the
+  SolidCraft CLI check used its CPU renderer. Private evidence stays outside the public clone.
+
+## Kit preparation and dimensional fit — 25 November 2026
+
+- Bambu Studio CLI 02.08.02.61 sliced a synthetic two-object kit on one A1 SuperTack plate at 45 °C. The output retained its layout and distinct 0.20 mm / three-wall and 0.16 mm / four-wall settings. Reimporting and reslicing in the native CLI produced an equivalent result in `b360 handoff --reopened`.
+- `b360 inspect --compare` agreed on the settings, placement and support blocker in an existing sliced project and its previously GUI-saved copy. The attempt to open the new synthetic kit in the GUI timed out in the window automation, so its GUI save is pending.
+- The toolpath checks verified a first layer and selective brim in the synthetic kit. A read-only check of a previous sliced project also found support under both retaining tabs and zero support centerlines within the engraving outline up to 0.6 mm.
+- SolidCraft CLI 0.30.1 evaluated an isolated copy of the synthetic plate. `cad360 fit` used the native 40 × 30 × 4 mm body envelope to check seating clearance, travel and a frozen baseline. Collision between waypoints is also covered by a synthetic regression test.
+- These checks used local files and apps. Slicing and the reported dimensions are preparation evidence. Physical fit and printing require separate tests.
+
+## Automatic preparation from CAD exports — 25 November 2026
+
+- Bambu Studio CLI **02.08.02.61** sliced synthetic SolidCraft exports for an A1, 0.4 mm nozzle, PLA and SuperTack. With no per-part input, the selected 3MF disabled support on the flat plate after the reference slice showed zero support deposition there. It retained the bracket's observed support. The estimates changed from 29 min 28 s to 29 min 10 s at 7.19 g in both runs.
+- A three-part run verified explicit strength and detail intent, including 4 walls / 25% infill on the bracket and a 0.12 mm layer / 12% infill on the tower. `--regions` required support on the bracket and no support on the flat plate. The selected trial also deposited a 3 mm outer brim beside the tower, away from neighboring parts. The prepared job passed `handoff` integrity checks.
+- Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
+- `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
+
 ## Recorded integration checks — 18 October 2026
 
 - The original automated suite passed **34 tests**, using synthetic fixtures without cloud accounts or physical printing.
@@ -21,6 +65,26 @@ These application versions describe the tested installation. They do not establi
 - Cloud submission is a workflow through the official authenticated Bambu Studio GUI, not a `b360` cloud endpoint. Opening a project or recording a state does not prove submission.
 - Preset selection is guided by part requirements and slicer results; it does not establish global optimality, mechanical strength or photographic likeness.
 - Geometric checks do not certify minimum wall thickness, exact collisions, adhesion or load capacity.
+
+## P0 follow-up — 21 October 2026
+
+- **66 automated tests passed**, including staged-blob vs working-copy behavior, removed
+  historical secrets, author/committer identities, commit messages, diagnostic redaction,
+  private/generated files, and actual opt-in hook rejection in temporary repositories.
+- Combined Python 3.9/shell syntax, local documentation links, skill metadata and clean-copy
+  installation/help/uninstall checks passed. Workflow YAML and trigger/permission structure
+  were checked locally. No new GitHub Actions run has been observed yet; publication is pending.
+- Live Fusion **2705.1.30**: created the supplied 40 × 30 × 4 mm example plate with two 3.4 mm
+  through holes, checked dimensions, inspected screenshots, passed strict FDM screening and
+  exported nonempty STL, 3MF and F3D. Restored the original document without changing its timeline.
+- Real Bambu Studio **02.08.02.61** slicing: A1 0.4, PLA Basic, textured PEI, Standard 0.20 mm,
+  2 walls, 15% infill, supports disabled. One sliced plate with embedded G-code, settings and
+  checksum verified, intact archive and no object reported outside the plate.
+- Slicer estimates: **774 seconds, 3.42 g, 20 layers**. Traditional-timelapse warnings were
+  preserved. These estimates are not physical measurements.
+- Handoff integrity check passed; the job remains `not_submitted`. The user requested
+  preparation only. Studio Preview, physical hardware setup, cloud submission and physical
+  completion remain unverified. Private CAD/job evidence remains excluded from Git.
 
 ## Reproducing automated checks
 

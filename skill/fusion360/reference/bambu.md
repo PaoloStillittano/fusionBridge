@@ -12,6 +12,10 @@ official Bambu Studio GUI. Do not extract account tokens, passwords or printer a
   verify cloud login, the installed nozzle, the actual filament, or whether a printer is online.
 - `b360 presets machine|process|filament --search TEXT [--compatible "EXACT PRINTER"]`:
   discover installed system presets. Inherited settings and machine G-code includes are resolved.
+- `b360 optimize INPUT... --out NEW_DIRECTORY`: prepare finished CAD exports with per-object
+  settings using slicer evidence. Complete this step when delivering a Bambu-ready 3MF.
+  Use `--parts` for known print intent and `--regions` for critical deposition checks. Deliver
+  the selected project and use its returned job directory for handoff.
 - `b360 prepare INPUT... --out NEW_JOB_DIR`: copy inputs, snapshot full presets, arrange,
   slice in an isolated data directory and produce `project.3mf`, `job.json`, settings,
   logs, exact command and checksums. Existing output directories are never overwritten.

@@ -46,6 +46,7 @@ def write_receipt(path, links):
 
 def plan(args, home):
     links = {
+        home / '.local/bin/cad360': ROOT / 'cli/cad360',
         home / '.local/bin/f360': ROOT / 'cli/f360',
         home / '.local/bin/b360': ROOT / 'cli/b360',
     }
@@ -56,14 +57,15 @@ def plan(args, home):
                       else autodesk / 'Autodesk Fusion 360/API/AddIns')
             links[addins / 'FusionBridge'] = ROOT / 'addin/FusionBridge'
         else:
-            print('SKIP Fusion add-in: open Fusion once, then run this installer again.')
-    if args.agent in ('codex', 'both'):
-        # Retain an existing legacy installation without creating duplicate skill entries.
-        legacy = home / '.codex/skills/fusion360'
-        destination = legacy if exists(legacy) else home / '.agents/skills/fusion360'
-        links[destination] = ROOT / 'skill/fusion360'
-    if args.agent in ('claude', 'both'):
-        links[home / '.claude/skills/fusion360'] = ROOT / 'skill/fusion360'
+            print('SKIP optional legacy Fusion add-in: Fusion is not installed; SolidCraft can be used independently.')
+    for skill in ('cad360', 'fusion360'):
+        if args.agent in ('codex', 'both'):
+            # Retain existing skill destinations without creating duplicate entries.
+            legacy = home / '.codex/skills' / skill
+            destination = legacy if exists(legacy) else home / '.agents/skills' / skill
+            links[destination] = ROOT / 'skill' / skill
+        if args.agent in ('claude', 'both'):
+            links[home / '.claude/skills' / skill] = ROOT / 'skill' / skill
     return links
 
 
@@ -104,7 +106,8 @@ def install(args, home, receipt, owned):
             if old is not None:
                 dst.symlink_to(old)
         raise
-    print('Installed. Keep this checkout in place; activate FusionBridge in Fusion Add-Ins.')
+    print('Installed. Keep this checkout in place. Run cad360 doctor for the default SolidCraft backend.')
+    print('For legacy Fusion, activate FusionBridge in Fusion Add-Ins and run f360 ping.')
     print('If needed, add to your shell: export PATH="$HOME/.local/bin:$PATH"')
 
 
@@ -136,7 +139,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--agent', choices=('codex', 'claude', 'both', 'none'), default='both',
                         help='skill destinations (default: both); CLIs are always installed')
-    parser.add_argument('--skip-fusion', action='store_true', help='install CLIs/skills only')
+    parser.add_argument('--skip-fusion', action='store_true', help='skip the optional legacy Fusion add-in; retain CLI/skill compatibility')
     parser.add_argument('--fusion-addins', metavar='DIR', help='custom Fusion AddIns directory')
     parser.add_argument('--home', metavar='DIR', help='alternative user root (isolated testing)')
     parser.add_argument('--dry-run', action='store_true', help='print changes without writing')

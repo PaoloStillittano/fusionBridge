@@ -24,7 +24,7 @@ class InstallTests(unittest.TestCase):
         self.base = Path(self.work.name).resolve()
         self.home = self.base / 'test user'
         self.checkout = self.base / 'checkout with spaces'
-        for name in ('cli/f360', 'cli/b360', 'scripts/install.py', 'install.sh'):
+        for name in ('cli/cad360', 'cli/f360', 'cli/b360', 'scripts/install.py', 'install.sh'):
             dst = self.checkout / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO / name, dst)
@@ -32,6 +32,7 @@ class InstallTests(unittest.TestCase):
                         ignore=shutil.ignore_patterns('__pycache__'))
         (self.checkout / 'addin/FusionBridge').mkdir(parents=True)
         (self.checkout / 'skill/fusion360').mkdir(parents=True)
+        (self.checkout / 'skill/cad360').mkdir(parents=True)
         self.root_patch = patch.object(installer, 'ROOT', self.checkout)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
@@ -49,7 +50,10 @@ class InstallTests(unittest.TestCase):
         autodesk.mkdir(parents=True)
         self.assertEqual(self.run_installer(), 0)
         expected = {
+            '.local/bin/cad360': 'cli/cad360',
             '.local/bin/f360': 'cli/f360', '.local/bin/b360': 'cli/b360',
+            '.agents/skills/cad360': 'skill/cad360',
+            '.claude/skills/cad360': 'skill/cad360',
             '.agents/skills/fusion360': 'skill/fusion360',
             '.claude/skills/fusion360': 'skill/fusion360',
             'Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns/FusionBridge':
@@ -58,8 +62,8 @@ class InstallTests(unittest.TestCase):
         for dst, src in expected.items():
             self.assertEqual((self.home / dst).resolve(), self.checkout / src)
         self.assertEqual(self.run_installer(), 0)
-        self.assertEqual(len(json.loads(self.receipt.read_text())['links']), 5)
-        for cli in ('f360', 'b360'):
+        self.assertEqual(len(json.loads(self.receipt.read_text())['links']), 8)
+        for cli in ('cad360', 'f360', 'b360'):
             run = subprocess.run([str(self.home / '.local/bin' / cli), '--help'],
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
@@ -116,7 +120,8 @@ class InstallTests(unittest.TestCase):
         legacy.symlink_to(self.checkout / 'skill/fusion360')
         self.assertEqual(self.run_installer('--agent', 'codex', '--skip-fusion'), 0)
         self.assertTrue(legacy.is_symlink())
-        self.assertFalse((self.home / '.agents').exists())
+        self.assertFalse((self.home / '.agents/skills/fusion360').exists())
+        self.assertTrue((self.home / '.agents/skills/cad360').is_symlink())
         self.assertFalse((self.home / '.claude').exists())
         self.assertEqual(self.run_installer('--uninstall'), 0)
         self.assertFalse(legacy.is_symlink())
@@ -145,6 +150,32 @@ class InstallTests(unittest.TestCase):
         self.assertFalse((self.home / '.agents').exists())
         self.assertEqual(self.run_installer('--uninstall'), 0)
         self.assertFalse((addins / 'FusionBridge').is_symlink())
+
+    def test_upgrade_from_fusion_only_receipt_keeps_legacy_links_and_adds_default(self):
+        legacy = self.home / '.codex/skills/fusion360'
+        cli = self.home / '.local/bin/f360'
+        for destination, source in ((legacy, self.checkout / 'skill/fusion360'),
+                                    (cli, self.checkout / 'cli/f360')):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.symlink_to(source)
+        installer.write_receipt(self.receipt, {str(legacy): str(legacy.resolve()),
+                                               str(cli): str(cli.resolve())})
+        self.assertEqual(self.run_installer('--agent', 'codex', '--skip-fusion'), 0)
+        self.assertEqual(cli.resolve(), self.checkout / 'cli/f360')
+        self.assertTrue(legacy.is_symlink())
+        self.assertTrue((self.home / '.local/bin/cad360').is_symlink())
+        self.assertFalse((self.home / '.agents/skills/fusion360').exists())
+        self.assertEqual(self.run_installer('--uninstall'), 0)
+        self.assertFalse(legacy.is_symlink())
+        self.assertFalse((self.home / '.local/bin/cad360').is_symlink())
+
+    def test_conflicting_default_skill_preserves_every_existing_destination(self):
+        conflict = self.home / '.agents/skills/cad360'
+        conflict.parent.mkdir(parents=True)
+        conflict.write_text('user skill')
+        self.assertEqual(self.run_installer('--agent', 'codex'), 1)
+        self.assertEqual(conflict.read_text(), 'user skill')
+        self.assertFalse((self.home / '.local/bin/f360').exists())
 
 
 if __name__ == '__main__':

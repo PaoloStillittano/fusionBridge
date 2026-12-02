@@ -1,9 +1,14 @@
 ---
 name: fusion360
-description: Create, modify, inspect and export CAD parts in Autodesk Fusion through FusionBridge, and prepare Bambu A1 print jobs with real Studio presets and slicing. Use for Fusion modeling and model-to-print workflows, including Bambu Studio cloud submission when a specific print is requested.
+description: Maintain legacy Autodesk Fusion designs through FusionBridge and f360, including modeling, inspection and export. Use when the user explicitly requests Fusion, f360, or an existing Fusion workflow. For new CAD work without a Fusion requirement use cad360 and SolidCraft.
 ---
 
-# FusionBridge: Fusion modeling and Bambu printing
+# Legacy Fusion backend: compatible modeling and export
+
+SolidCraft is the default for new CAD work: use the [cad360 skill](../cad360/SKILL.md).
+This skill preserves existing Autodesk Fusion workflows. `f360` keeps its original
+commands and behavior; `cad360 --backend fusion` forwards to the same client. Fusion
+is maintained for compatibility and is never an automatic fallback from SolidCraft.
 
 `f360` talks to the FusionBridge add-in running inside Fusion on this machine. You write
 Python against the Fusion API, run it inside Fusion, then **look at the result** before going on.

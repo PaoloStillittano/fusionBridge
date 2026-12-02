@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {"command": "parameters.add", "params": {"name": "plate_thickness", "expression": "4 mm"}},
+    {"command": "sketch.create", "params": {"plane": "XY", "name": "plate_outline"}},
+    {"command": "sketch.rectangle.center", "params": {"center": [0, 0], "corner": [20, 15]}},
+    {"command": "sketch.circle.center", "params": {"center": [-12, 0], "radius": 1.7}},
+    {"command": "sketch.circle.center", "params": {"center": [12, 0], "radius": 1.7}},
+    {"command": "sketch.finish", "params": {}},
+    {"command": "solid.extrude", "params": {"distance": "plate_thickness", "name": "plate"}}
+  ]
+}

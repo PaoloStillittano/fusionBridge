@@ -65,7 +65,28 @@ PURPOSES = {
 }
 
 PLATES = {'textured': 'Textured PEI Plate', 'smooth': 'High Temp Plate',
-          'cool': 'Cool Plate', 'supertack': 'Cool Plate SuperTack'}
+          'cool': 'Cool Plate', 'supertack': 'Supertack Plate'}
+
+PROCESS_KEYS = frozenset({
+    'layer_height', 'wall_loops', 'sparse_infill_density', 'sparse_infill_pattern',
+    'top_shell_layers', 'bottom_shell_layers', 'brim_type', 'brim_width',
+    'enable_support', 'support_type', 'support_on_build_plate_only',
+    'support_threshold_angle', 'support_remove_small_overhang', 'seam_position',
+})
+
+# Studio 02.08 serializes these settings even when its process JSON omits them.
+STUDIO_PROCESS_VALUES = {
+    'support_remove_small_overhang': {'0', '1'},
+    'brim_type': {'auto_brim', 'no_brim', 'outer_only', 'inner_only', 'outer_and_inner', 'brim_ears'},
+}
+
+
+def normalize_plate(value):
+    if isinstance(value, str) and value.strip().casefold() in {
+        'supertack', 'supertack plate', 'cool plate supertack', 'bambu cool plate supertack',
+    }:
+        return PLATES['supertack']
+    return value
 
 
 def configuration(catalog, nozzle='0.4', purpose='balanced', filament=None, process=None,
@@ -88,14 +109,13 @@ def configuration(catalog, nozzle='0.4', purpose='balanced', filament=None, proc
         changes['support_type'] = 'tree(auto)' if supports == 'tree' else 'normal(auto)'
     if purpose == 'strength' and nozzle == '0.2':
         changes.update(wall_loops='4', sparse_infill_density='25%')
-    allowed = {'layer_height', 'wall_loops', 'sparse_infill_density', 'sparse_infill_pattern',
-               'top_shell_layers', 'bottom_shell_layers', 'brim_type', 'brim_width',
-               'support_on_build_plate_only', 'support_threshold_angle', 'seam_position'}
     for key, value in (overrides or {}).items():
-        if key not in allowed or key not in process_config:
+        studio_value = str(value) in STUDIO_PROCESS_VALUES.get(key, ())
+        if (key not in PROCESS_KEYS - {'enable_support', 'support_type'} or
+                (key not in process_config and not studio_value)):
             raise ValueError('Unsupported process override: %s' % key)
-        old = process_config[key]
-        changes[key] = [value] if isinstance(old, list) else value
+        old = process_config.get(key)
+        changes[key] = [value] if isinstance(old, list) and not isinstance(value, list) else value
     process_config.update(changes)
     if 'layer_height' in process_config:
         height = float(process_config['layer_height'])
