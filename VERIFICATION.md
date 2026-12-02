@@ -34,7 +34,7 @@ This document separates recorded integration results from behavior that has not 
 ## Kit preparation and dimensional fit — 25 November 2026
 
 - Bambu Studio CLI 02.08.02.61 sliced a synthetic two-object kit on one A1 SuperTack plate at 45 °C. The output retained its layout and distinct 0.20 mm / three-wall and 0.16 mm / four-wall settings. Reimporting and reslicing in the native CLI produced an equivalent result in `b360 handoff --reopened`.
-- `b360 inspect --compare` agreed on the settings, placement and support blocker in an existing sliced project and its previously GUI-saved copy. The attempt to open the new synthetic kit in the GUI timed out in the window automation, so its GUI save is pending.
+- `b360 inspect --compare` agreed on the settings, placement and support blocker in an existing sliced project and its previously GUI-saved copy. The attempt to open the new synthetic kit in the GUI timed out in the window automation; the GUI round trip was completed manually on 2 December 2026.
 - The toolpath checks verified a first layer and selective brim in the synthetic kit. A read-only check of a previous sliced project also found support under both retaining tabs and zero support centerlines within the engraving outline up to 0.6 mm.
 - SolidCraft CLI 0.30.1 evaluated an isolated copy of the synthetic plate. `cad360 fit` used the native 40 × 30 × 4 mm body envelope to check seating clearance, travel and a frozen baseline. Collision between waypoints is also covered by a synthetic regression test.
 - These checks used local files and apps. Slicing and the reported dimensions are preparation evidence. Physical fit and printing require separate tests.
@@ -45,6 +45,12 @@ This document separates recorded integration results from behavior that has not 
 - A three-part run verified explicit strength and detail intent, including 4 walls / 25% infill on the bracket and a 0.12 mm layer / 12% infill on the tower. `--regions` required support on the bracket and no support on the flat plate. The selected trial also deposited a 3 mm outer brim beside the tower, away from neighboring parts. The prepared job passed `handoff` integrity checks.
 - Reimporting and reslicing the native three-part 3MF preserved per-object settings, bed and placement in `handoff --reopened`. The tests exercised CLI reimport. GUI review and a physical print are separate checks.
 - `python3 scripts/check.py` passed 90 tests along with its syntax, local links, skill metadata and clean-copy installation checks.
+
+## GUI round trip of a per-object kit — 2 December 2026
+
+- A new synthetic kit (the example plate and a 12 × 12 × 40 mm SolidCraft tower) was prepared with `b360 optimize --parts`: strength settings on the plate (6 walls, 25%) and detail settings on the tower (0.12 mm layers, 4 walls), A1 0.4 mm, SuperTack, one PLA preset. The sliced job passed `handoff`.
+- The user opened the project in the Bambu Studio **02.08.02.61** GUI and saved it with Save Project As. The saved copy had a different hash. `b360 handoff --reopened` and `b360 inspect --compare` reported no differences in effective settings, per-object overrides, plate, filament or placement.
+- The GUI copy contained no G-code, because the project was saved without slicing in the GUI. Printing from the GUI therefore requires slicing there and reviewing Preview.
 
 ## TPU and fibre-filled materials — 2 December 2026
 
